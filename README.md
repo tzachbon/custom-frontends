@@ -1,14 +1,20 @@
-# Custom frontends for T3 Code
+# Agent Map for T3 Code
 
-Two unofficial custom frontends based on the T3 Code source code. They are not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
+An unofficial custom frontend based on the T3 Code source code. It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
 
-Both are built from T3 Code 0.1.17. T3 Code runs one custom frontend at a time.
+Built from T3 Code 0.1.17.
 
-## Side Chats
+![Agent Map](previews/agent-map-1.webp)
 
-Lists each session's side chats and subagents under it in the sidebar.
+## Install
 
-![Side Chats](previews/side-chats-1.webp)
+```sh
+npx t3extensions install https://raw.githubusercontent.com/tzachbon/custom-frontends/main/t3/agent-map.json
+```
+
+Then in T3 Code, open **View -> Use Custom Frontend...** and paste the folder the command prints.
+
+## Side chats and subagents in the sidebar
 
 - Side chats come first. Click one to open it beside its main chat.
 - Subagents sit below in smaller text, nested under the agent that started them.
@@ -17,24 +23,22 @@ Lists each session's side chats and subagents under it in the sidebar.
 
 The nested subagent list follows a design by [@nathanclark](https://x.com/nathanclark/status/2130445090837704962).
 
-## Workflow Graphs
+## Workflow runs as a graph
 
-Draws a chat's workflow runs as a graph in the right panel.
-
-![Workflow Graphs](previews/workflow-graphs-2.webp)
+![Workflow graph](previews/agent-map-2.webp)
 
 - Shows each step's status, model and duration, with parallel steps and review rounds grouped.
 - Open it with "Show workflows for this chat" in the command palette. "Workflow overview" lists the runs from every chat.
-- Reads T3 Code workflow runs, and [Srulik Toolkit](https://github.com/tzachbon/srulik-toolkit) graph runs saved as `run.jsonl` in the chat's folder.
+- Reads T3 Code workflow runs, and [Srulik Toolkit](https://github.com/tzachbon/srulik-toolkit) graph runs saved as `run.jsonl` in the chat's folder. When several main chats share a folder, its Srulik Toolkit runs appear only in the overview.
 
 ## Build from source
 
-Each patch applies to the `v0.1.17` tag of [pingdotgg/t3code](https://github.com/pingdotgg/t3code).
+The patch applies to the `v0.1.17` tag of [pingdotgg/t3code](https://github.com/pingdotgg/t3code).
 
 ```sh
 git clone --depth 1 --branch v0.1.17 https://github.com/pingdotgg/t3code.git
 cd t3code
-git apply ../patches/side-chats.patch
+git apply ../patches/agent-map.patch
 pnpm install --frozen-lockfile
 (cd apps/web && VITE_HTTP_URL= VITE_WS_URL= vp build)
 ```
