@@ -1,10 +1,12 @@
 # Agent Map for T3 Code
 
+See every session's side chats and subagents in the sidebar.
+
+![Side chats and nested subagents in the sidebar](previews/agent-map-1.webp)
+
 An unofficial custom frontend based on the T3 Code source code. It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
 
 Built from T3 Code 0.1.17.
-
-![Agent Map](previews/agent-map-1.webp)
 
 ## Install
 
@@ -16,16 +18,18 @@ Then in T3 Code, open **View -> Use Custom Frontend...** and paste the folder th
 
 ## Side chats and subagents in the sidebar
 
+- A chevron opens or closes each session, subagent and group (groups need Thread groups turned on in Settings, Labs). Collapse all and Expand all sit next to the search bar.
 - Side chats come first. Click one to open it beside its main chat.
-- Subagents sit below in smaller text, nested under the agent that started them.
+- Subagents sit below in smaller text, nested under the agent that started them, however deep they go.
 - Settled ones wait behind a count until you click it.
-- Collapse all and Expand all sit next to the search bar.
+
+![A side chat open beside its main chat](previews/agent-map-2.webp)
 
 The nested subagent list follows a design by [@nathanclark](https://x.com/nathanclark/status/2130445090837704962).
 
 ## Workflow runs as a graph
 
-![Workflow graph](previews/agent-map-2.webp)
+![Workflow graph](previews/agent-map-3.webp)
 
 - Shows each step's status, model and duration, with parallel steps and review rounds grouped.
 - Open it with "Show workflows for this chat" in the command palette. "Workflow overview" lists the runs from every chat.

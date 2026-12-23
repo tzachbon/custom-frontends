@@ -25908,7 +25908,7 @@ index a30422e3e2d159292f5b7f47c00ff269129db886..b1acc09829f762d8b134dd53449f46fd
        return <WorkflowIcon className="size-3 shrink-0" />;
      case "device":
 diff --git a/apps/web/src/components/Sidebar.browser.test.tsx b/apps/web/src/components/Sidebar.browser.test.tsx
-index 69edfcefb86d3214e2094d7d8a866d9d52e46762..bbc66a9d7c05fb3565c14e1dc2241409608d6681 100644
+index 69edfcefb86d3214e2094d7d8a866d9d52e46762..c945217c8f9abf2a13f3fb5fd808ddf05f658104 100644
 --- a/apps/web/src/components/Sidebar.browser.test.tsx
 +++ b/apps/web/src/components/Sidebar.browser.test.tsx
 @@ -45,6 +45,7 @@ import { I18nProvider } from "../i18n/I18nProvider";
@@ -25919,7 +25919,7 @@ index 69edfcefb86d3214e2094d7d8a866d9d52e46762..bbc66a9d7c05fb3565c14e1dc2241409
    useProjects,
    useQuietThreadShells,
    useServerConfigs,
-@@ -1583,3 +1584,189 @@ describe("sidebar thread project name", () => {
+@@ -1583,3 +1584,211 @@ describe("sidebar thread project name", () => {
        .toBeInTheDocument();
    });
  });
@@ -26036,7 +26036,7 @@ index 69edfcefb86d3214e2094d7d8a866d9d52e46762..bbc66a9d7c05fb3565c14e1dc2241409
 +      ]
 +        // Removed rows fade out as inert copies.
 +        .filter((row) => !row.closest("[inert]"))
-+        .map((row) => row.querySelector("span")!.textContent);
++        .map((row) => row.querySelector(".truncate")!.textContent);
 +    const sessions = () =>
 +      ["lead", "other", "old"].filter((name) =>
 +        [...screen.container.querySelectorAll("span")].some(
@@ -26052,7 +26052,7 @@ index 69edfcefb86d3214e2094d7d8a866d9d52e46762..bbc66a9d7c05fb3565c14e1dc2241409
 +          "[data-sidebar-row^='agent:']:not([aria-expanded], [data-sidebar-row$=':more'])",
 +        ),
 +      ]
-+        .find((row) => row.querySelector("span")!.textContent === name)
++        .find((row) => row.querySelector(".truncate")!.textContent === name)
 +        ?.querySelector("[role=img]")
 +        ?.getAttribute("aria-label");
 +    await expect.element(screen.getByText("lead", { exact: true }).first()).toBeVisible();
@@ -26080,6 +26080,28 @@ index 69edfcefb86d3214e2094d7d8a866d9d52e46762..bbc66a9d7c05fb3565c14e1dc2241409
 +    expect(open).not.toContain("gone");
 +    expect(open).not.toContain("done");
 +    expect(sessions()).toEqual(["lead", "other", "old"]);
++
++    // The chevron takes no room and the draft pencil sits on the right, so a title starts at the
++    // same place with or without them.
++    const drafts = useComposerDraftStore.getState();
++    stack.defer(() => useComposerDraftStore.setState(drafts, true));
++    await act(() =>
++      drafts.setPrompt(scopeThreadRef(environmentId, ThreadId.make("old")), "Unsent prompt"),
++    );
++    const style = document.createElement("style");
++    style.textContent = appCss;
++    document.head.append(style);
++    const start = (name: string) =>
++      [...screen.container.querySelectorAll("span")]
++        .find((el) => el.textContent === name && !el.closest("[inert]"))!
++        .getBoundingClientRect().left;
++    expect(start("lead")).toBe(start("old"));
++    expect(
++      screen.getByTestId("sidebar-draft-indicator-old").element().getBoundingClientRect().left,
++    ).toBeGreaterThan(start("old"));
++    expect(start("reviewer")).toBe(start("w1"));
++    expect(start("w1"), "children are indented").toBeGreaterThan(start("lead"));
++    style.remove();
 +    expect(statusOf("w1")).toBe("Working");
 +    expect(statusOf("unread")).toBe("Done");
 +    expect(statusOf("chat"), "nothing new").toBeUndefined();
@@ -26320,6 +26342,38 @@ index 28c7d064bfbdf6962d7b53a665ce40376108d9cf..b66a831648532712269c1b3679c26402
        </span>
      </span>
    );
+diff --git a/apps/web/src/components/sidebar/SidebarDraftBlock.tsx b/apps/web/src/components/sidebar/SidebarDraftBlock.tsx
+index 0a00a54543ee6d4fea408944d78986ced083e47e..3fe57f04dd07e16d0fc6165b98a7ca0155298a7f 100644
+--- a/apps/web/src/components/sidebar/SidebarDraftBlock.tsx
++++ b/apps/web/src/components/sidebar/SidebarDraftBlock.tsx
+@@ -244,7 +244,6 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
+           style={{ "--sidebar-card-height": props.cardHeight } as CSSProperties}
+         >
+           <div className="flex h-5 min-w-0 items-center gap-1.5">
+-            <SquarePenIcon aria-hidden className={draftPenClassName} />
+             {props.project ? (
+               <ProjectFavicon
+                 project={props.project}
+@@ -260,10 +259,18 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
+             </span>
+             <span
+               className={cn(
+-                "ml-auto flex h-5 min-w-5 shrink-0 items-center justify-end",
++                "relative ml-auto flex h-5 min-w-5 shrink-0 items-center justify-end",
+                 props.jumpLabel && JUMP_HINT_SLOT_CLASS_NAME,
+               )}
+             >
++              {/* On hover, Discard draft takes its place. */}
++              <SquarePenIcon
++                aria-hidden
++                className={cn(
++                  draftPenClassName,
++                  "pointer-events-none absolute end-1 transition-opacity group-hover/sidebar-row:opacity-0 group-has-[:focus-visible]/sidebar-row:opacity-0",
++                )}
++              />
+               <SharedTooltipTrigger
+                 render={
+                   <button
 diff --git a/apps/web/src/components/sidebar/SidebarNestedSubagents.test.ts b/apps/web/src/components/sidebar/SidebarNestedSubagents.test.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..dc1b5fed134c1339905b00c570e94af44f03f12e
@@ -26364,7 +26418,7 @@ index 0000000000000000000000000000000000000000..dc1b5fed134c1339905b00c570e94af4
 +});
 diff --git a/apps/web/src/components/sidebar/SidebarNestedSubagents.tsx b/apps/web/src/components/sidebar/SidebarNestedSubagents.tsx
 new file mode 100644
-index 0000000000000000000000000000000000000000..881ad1db3f7e1d434868f6bda34a37bb33672d7b
+index 0000000000000000000000000000000000000000..23ef9409e3db19257bf0082134c6b3bc8f244c21
 --- /dev/null
 +++ b/apps/web/src/components/sidebar/SidebarNestedSubagents.tsx
 @@ -0,0 +1,397 @@
@@ -26478,12 +26532,13 @@ index 0000000000000000000000000000000000000000..881ad1db3f7e1d434868f6bda34a37bb
 +  };
 +}
 +
++/** Sits in the gutter before a row's icon, out of the flow, so titles line up with or without it. */
 +function ChildrenToggle(props: {
 +  readonly rowId: string;
 +  readonly title: string;
 +  readonly expanded: boolean;
 +  readonly onToggle: () => void;
-+  readonly className: string;
++  readonly className?: string | undefined;
 +}) {
 +  const gt = useGT();
 +  return (
@@ -26498,7 +26553,7 @@ index 0000000000000000000000000000000000000000..881ad1db3f7e1d434868f6bda34a37bb
 +        props.onToggle();
 +      }}
 +      className={cn(
-+        "flex shrink-0 cursor-pointer items-center justify-center rounded-md text-icon-muted outline-none hover:bg-sidebar-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
++        "absolute inset-y-0 start-0 z-20 flex w-4 cursor-pointer items-center rounded-md text-icon-muted outline-none hover:bg-sidebar-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
 +        props.className,
 +      )}
 +    >
@@ -26511,9 +26566,11 @@ index 0000000000000000000000000000000000000000..881ad1db3f7e1d434868f6bda34a37bb
 +export function SidebarSubagentsToggle({
 +  threadRef,
 +  title,
++  className,
 +}: {
 +  readonly threadRef: ScopedThreadRef;
 +  readonly title: string;
++  readonly className?: string | undefined;
 +}) {
 +  const { isOpen, setExpanded } = useAgentTrees();
 +  const nodes = childThreadTree(threadRef.threadId, useChildThreadFamily(threadRef));
@@ -26526,7 +26583,7 @@ index 0000000000000000000000000000000000000000..881ad1db3f7e1d434868f6bda34a37bb
 +      title={title}
 +      expanded={expanded}
 +      onToggle={() => setExpanded(threadKey, !expanded)}
-+      className="size-5"
++      className={className}
 +    />
 +  );
 +}
@@ -26562,7 +26619,7 @@ index 0000000000000000000000000000000000000000..881ad1db3f7e1d434868f6bda34a37bb
 +  const sideChats = current.filter((node) => node.shell.lineage.sideChat === true).length;
 +  const settledRow = `${parentRow}:settled`;
 +  return (
-+    <ul className="ms-3 flex flex-col" aria-label={gt`Subagents and side chats`}>
++    <ul className="flex flex-col ps-4" aria-label={gt`Subagents and side chats`}>
 +      <ChildRows
 +        nodes={current}
 +        first={isChosen(ownerKey) ? PAGE : sideChats + VISIBLE}
@@ -26577,12 +26634,12 @@ index 0000000000000000000000000000000000000000..881ad1db3f7e1d434868f6bda34a37bb
 +            data-sidebar-parent={parentRow}
 +            aria-expanded={settledOpen}
 +            onClick={() => setSettledOpen(!settledOpen)}
-+            className="flex h-6 w-full cursor-pointer items-center rounded-md text-left text-xs text-secondary-label outline-none hover:bg-sidebar-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
++            className="flex h-6 w-full cursor-pointer items-center gap-1.5 rounded-md ps-4 pe-1 text-left text-xs text-secondary-label outline-none hover:bg-sidebar-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
 +          >
-+            <span className="flex size-6 shrink-0 items-center justify-center">
++            <span className="flex size-4 shrink-0 items-center justify-center">
 +              <ChevronDownIcon aria-hidden className={cn("size-3", !settledOpen && "-rotate-90")} />
 +            </span>
-+            <span className="px-1">{gt`${{ count: settled.length }} settled`}</span>
++            <span>{gt`${{ count: settled.length }} settled`}</span>
 +          </button>
 +          {settledOpen ? (
 +            <ul className="flex flex-col">
@@ -26622,7 +26679,7 @@ index 0000000000000000000000000000000000000000..881ad1db3f7e1d434868f6bda34a37bb
 +            type="button"
 +            data-sidebar-row={`${props.parentRow}:more`}
 +            data-sidebar-parent={props.parentRow}
-+            className="h-6 cursor-pointer rounded-md ps-7 pe-2 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
++            className="h-6 cursor-pointer rounded-md ps-9.5 pe-2 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
 +            onClick={() => setExtra(extra + PAGE)}
 +          >
 +            {gt`Show ${{ count: Math.min(hidden, PAGE) }} more`}
@@ -26660,7 +26717,7 @@ index 0000000000000000000000000000000000000000..881ad1db3f7e1d434868f6bda34a37bb
 +    <li>
 +      <div
 +        className={cn(
-+          "flex min-w-0 items-center",
++          "relative flex min-w-0 items-center",
 +          sideChat ? "text-sm text-sidebar-foreground" : "text-xs text-muted-foreground",
 +        )}
 +      >
@@ -26670,17 +26727,14 @@ index 0000000000000000000000000000000000000000..881ad1db3f7e1d434868f6bda34a37bb
 +            title={shell.title}
 +            expanded={expanded}
 +            onToggle={() => setExpanded(key, !expanded)}
-+            className="size-6"
 +          />
-+        ) : (
-+          <span className="flex size-6 shrink-0 items-center justify-center">{icon}</span>
-+        )}
++        ) : null}
 +        <button
 +          type="button"
 +          data-sidebar-row={rowId}
 +          data-sidebar-parent={parentRow}
 +          className={cn(
-+            "flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-1 text-left outline-none hover:bg-sidebar-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
++            "flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md ps-4 pe-1 text-left outline-none hover:bg-sidebar-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
 +            sideChat ? "h-7" : "h-6",
 +          )}
 +          onClick={() =>
@@ -26691,7 +26745,7 @@ index 0000000000000000000000000000000000000000..881ad1db3f7e1d434868f6bda34a37bb
 +            })
 +          }
 +        >
-+          {children.length > 0 ? icon : null}
++          <span className="flex size-4 shrink-0 items-center justify-center">{icon}</span>
 +          <span className="min-w-0 flex-1 truncate">{shell.title}</span>
 +          {count > 0 && !expanded ? (
 +            <span className="shrink-0 text-xs tabular-nums">{count}</span>
@@ -26848,7 +26902,7 @@ index 675cef461b397006bf256c277a38719c2acb76ed..fca80ce93ead1f2734d6aa7cc78866b2
          <SidebarHeaderIconButton
            label={gt`New thread`}
 diff --git a/apps/web/src/components/sidebar/SidebarThreadRow.tsx b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
-index ed3a4eb73040ad166341d5c7b605e47a8684dc68..ac21aadadf35aedd60b752ad0379e9debff73998 100644
+index ed3a4eb73040ad166341d5c7b605e47a8684dc68..093ff310eea2e7c5264518714b5ad95a7510b86b 100644
 --- a/apps/web/src/components/sidebar/SidebarThreadRow.tsx
 +++ b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
 @@ -31,6 +31,7 @@ import {
@@ -26859,35 +26913,61 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..ac21aadadf35aedd60b752ad0379e9de
  import { secondTick, toServerClock } from "@t3tools/client-runtime/clock";
  import {
    AuthOrchestrationOperateScope,
-@@ -1511,6 +1512,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1511,6 +1512,20 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
    ) : null;
    const showPin =
      props.isPinned && (!sortable?.isDragging || (props.dragOverPinned && props.dropVerb === null));
 +  // A preview's sample thread has no family to read.
 +  const subagentsToggle = props.preview ? null : (
-+    <SidebarSubagentsToggle threadRef={threadRef} title={thread.title} />
++    <SidebarSubagentsToggle
++      threadRef={threadRef}
++      title={thread.title}
++      // Beside the first line.
++      className={cn(
++        "inset-y-auto",
++        variant === "card" ? "top-(--sidebar-content-inset) h-5" : "top-1.5 h-6",
++        variant.startsWith("folder") ? "start-5" : variant !== "outline" && "-start-0.5",
++      )}
++    />
 +  );
 +
    const pinIndicator = showPin ? (
      props.pinningSupported && canOperateThread && !sortable?.isDragging ? (
        <SharedTooltipTrigger
-@@ -1729,6 +1735,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
-       case "title":
-         return (
-           <>
-+            {subagentsToggle}
-             {title}
-             {isRegeneratingTitle ? (
-               <span role="status" className="sr-only">
-@@ -2001,6 +2008,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1968,7 +1983,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+                   ? "flex flex-col justify-center px-2.5 py-1.5"
+                   : "flex h-9 items-center gap-2.5 px-2.5",
+                 // Lines titles up with the folder name, past its chevron and icon.
+-                outline ? "ps-3" : inFolder && "ps-9",
++                outline ? "ps-4" : inFolder && "ps-9",
+               )}
+               onClick={handleClick}
+               onPointerEnter={intentPrefetch.onPointerEnter}
+@@ -1980,6 +1995,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+             />
+           }
+         >
++          {subagentsToggle}
+           {/* `contents` keeps one-line rows a single flex row. */}
+           <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
+             {inFolder ? null : (
+@@ -2000,7 +2016,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+               </span>
              )}
              {outline ? projectFavicon : null}
-             {draftIndicator}
-+            {subagentsToggle}
+-            {draftIndicator}
              {title}
              {outline ? (
                // The title keeps most of the line: a long machine name truncates first.
-@@ -2163,6 +2171,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2010,6 +2025,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+             ) : multiline ? (
+               titleLineItems
+             ) : null}
++            {draftIndicator}
+             {pinIndicator}
+             {hostPressureIcon}
+             {multiline || !shows("terminals") ? null : terminalStatusIcon}
+@@ -2163,6 +2179,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
            </div>
            {multiline ? metaLine : null}
          </ThreadHoverCardTrigger>
@@ -26895,7 +26975,36 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..ac21aadadf35aedd60b752ad0379e9de
        </li>
      );
    }
-@@ -2353,6 +2362,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2207,6 +2224,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+           />
+         }
+       >
++        {subagentsToggle}
+         {/* Set through a class, not an inline height: without app CSS (browser tests), the
+             unstyled contents would overflow a fixed height onto the next card. */}
+         <div
+@@ -2230,7 +2248,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+                 LINE_BADGE_ROOM_CLASS_NAME,
+               )}
+             >
+-              {draftIndicator}
+               {renderLine("top", topTokens.slice(0, leadingTopTokens))}
+               {/* Left of the status slot, the pin would slide when hover swaps the
+                   label for the wider row controls. */}
+@@ -2259,9 +2276,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+                           // put it.
+                           snoozeMenuOpen && "absolute right-0 opacity-0",
+                         ),
+-                    "flex items-center self-center justify-self-end tabular-nums text-secondary-label",
++                    "flex items-center gap-1.5 self-center justify-self-end tabular-nums text-secondary-label",
+                   )}
+                 >
++                  {/* On hover, Discard draft takes its place. */}
++                  {draftIndicator}
+                   {statusInSlot && statusNode !== null ? (
+                     statusNode
+                   ) : timeInStatusSlot ? (
+@@ -2353,6 +2372,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
            {metaLine}
          </div>
        </ThreadHoverCardTrigger>
