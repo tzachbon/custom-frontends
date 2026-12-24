@@ -1,22 +1,41 @@
-# Agent Map for T3 Code
+# Custom frontends for T3 Code
 
-See every session's side chats and subagents in the sidebar.
+- [Voice Call](#voice-call): talk to any chat out loud.
+- [Agent Map](#agent-map): see every session's side chats and subagents in the sidebar.
 
-![Side chats and nested subagents in the sidebar](previews/agent-map-1.webp)
-
-An unofficial custom frontend based on the T3 Code source code. It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
+These are two separate frontends, and T3 Code runs one at a time. Both are unofficial and based on the T3 Code source code. They are not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
 
 Built from T3 Code 0.1.17.
 
-## Install
+After installing one, open **View -> Use Custom Frontend...** in T3 Code and paste the folder the command prints.
+
+## Voice Call
+
+![A voice call open over a chat while its agent works](previews/voice-call-2.webp)
+
+```sh
+npx t3extensions install https://raw.githubusercontent.com/tzachbon/custom-frontends/main/t3/voice-call.json
+```
+
+- Click the sound wave in the message box and start talking. The voice greets you first.
+- Ask what happened in the chat, or ask for work. Work goes to that chat's own agent, Codex or Claude, and the voice tells you when it's done.
+- Drag the call anywhere in the chat. Double-click it to send it back. With the keyboard, focus the character and use the arrow keys.
+- Mute your microphone and the agent's voice separately. Captions stay on.
+- The call stays with the chat you started it in, even when you open another one.
+
+You need Node.js and a Codex CLI signed in with ChatGPT on the same PC. Your voice and the chat's recent messages go to OpenAI, even in Claude chats. It uses an experimental part of Codex, so a Codex update can break it. The voice can't approve actions or answer on-screen questions for you.
+
+The character is adapted from [Particle Agent](https://21st.dev/@movin/components/particle-agent) by Ahmed Raza ([movin.design](https://movin.design), [@movindesign_](https://x.com/movindesign_)), MIT License.
+
+## Agent Map
+
+![Side chats and nested subagents in the sidebar](previews/agent-map-1.webp)
 
 ```sh
 npx t3extensions install https://raw.githubusercontent.com/tzachbon/custom-frontends/main/t3/agent-map.json
 ```
 
-Then in T3 Code, open **View -> Use Custom Frontend...** and paste the folder the command prints.
-
-## Side chats and subagents in the sidebar
+### Side chats and subagents in the sidebar
 
 - A chevron opens or closes each session, subagent and group (groups need Thread groups turned on in Settings, Labs). Collapse all and Expand all sit next to the search bar.
 - Side chats come first. Click one to open it beside its main chat.
@@ -28,7 +47,7 @@ Then in T3 Code, open **View -> Use Custom Frontend...** and paste the folder th
 
 The nested subagent list follows a design by [@nathanclark](https://x.com/nathanclark/status/2130445090837704962).
 
-## Workflow runs as a graph
+### Workflow runs as a graph
 
 ![Workflow graph](previews/agent-map-3.webp)
 
@@ -38,12 +57,12 @@ The nested subagent list follows a design by [@nathanclark](https://x.com/nathan
 
 ## Build from source
 
-The patch applies to the `v0.1.17` tag of [pingdotgg/t3code](https://github.com/pingdotgg/t3code).
+Each patch applies to the `v0.1.17` tag of [pingdotgg/t3code](https://github.com/pingdotgg/t3code).
 
 ```sh
 git clone --depth 1 --branch v0.1.17 https://github.com/pingdotgg/t3code.git
 cd t3code
-git apply ../patches/agent-map.patch
+git apply ../patches/agent-map.patch # or voice-call.patch
 pnpm install --frozen-lockfile
 (cd apps/web && VITE_HTTP_URL= VITE_WS_URL= vp build)
 ```
@@ -52,4 +71,4 @@ Release archives leave out source maps.
 
 ## License
 
-[MIT](LICENSE). The original code is copyright T3 Tools Inc.
+[MIT](LICENSE). The original code is copyright T3 Tools Inc. The Particle Agent character is copyright Ahmed Raza, MIT License.
