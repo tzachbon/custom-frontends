@@ -11,7 +11,7 @@ After installing one, open **View -> Use Custom Frontend...** in T3 Code and pas
 
 ## Voice Call
 
-![A voice call open over a chat while its agent works](previews/voice-call-2.webp)
+![A voice call from the first click to the finished change](previews/voice-call.gif)
 
 ```sh
 npx t3extensions install https://raw.githubusercontent.com/tzachbon/custom-frontends/main/t3/voice-call.json
