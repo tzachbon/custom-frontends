@@ -21,7 +21,8 @@ Then in T3 Code, open **View -> Use Custom Frontend...** and paste the folder th
 - A chevron opens or closes each session, subagent and group (groups need Thread groups turned on in Settings, Labs). Collapse all and Expand all sit next to the search bar.
 - Side chats come first. Click one to open it beside its main chat.
 - Subagents sit below in smaller text, nested under the agent that started them, however deep they go.
-- Settled ones wait behind a count until you click it.
+- Hover a side chat and click the check mark to settle it. To settle all of a chat's side chats at once, right-click the chat and choose "Settle all side chats".
+- Settled ones wait behind a count until you click it. Hover a settled side chat there to un-settle it.
 
 ![A side chat open beside its main chat](previews/agent-map-2.webp)
 

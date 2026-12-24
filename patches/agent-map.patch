@@ -25908,10 +25908,19 @@ index a30422e3e2d159292f5b7f47c00ff269129db886..b1acc09829f762d8b134dd53449f46fd
        return <WorkflowIcon className="size-3 shrink-0" />;
      case "device":
 diff --git a/apps/web/src/components/Sidebar.browser.test.tsx b/apps/web/src/components/Sidebar.browser.test.tsx
-index 69edfcefb86d3214e2094d7d8a866d9d52e46762..c945217c8f9abf2a13f3fb5fd808ddf05f658104 100644
+index 69edfcefb86d3214e2094d7d8a866d9d52e46762..a6feec25cf55d2f20f4601f76e4966e9be2ad4b0 100644
 --- a/apps/web/src/components/Sidebar.browser.test.tsx
 +++ b/apps/web/src/components/Sidebar.browser.test.tsx
-@@ -45,6 +45,7 @@ import { I18nProvider } from "../i18n/I18nProvider";
+@@ -28,7 +28,7 @@ import {
+ } from "@t3tools/contracts";
+ import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
+ import { isMacPlatform } from "@t3tools/shared/keybindings";
+-import { AsyncResult } from "effect/reactivity";
++import { AsyncResult, Atom } from "effect/reactivity";
+ import { describe, expect, it, vi } from "vite-plus/test";
+ import { page, userEvent } from "vite-plus/test/browser";
+ import { useState } from "react";
+@@ -45,11 +45,13 @@ import { I18nProvider } from "../i18n/I18nProvider";
  import {
    readEnvironmentServerConfigLoaded,
    readThreadShell,
@@ -25919,7 +25928,13 @@ index 69edfcefb86d3214e2094d7d8a866d9d52e46762..c945217c8f9abf2a13f3fb5fd808ddf0
    useProjects,
    useQuietThreadShells,
    useServerConfigs,
-@@ -1583,3 +1584,211 @@ describe("sidebar thread project name", () => {
+ } from "../state/entities";
+ import { projectFaviconUrlAtom } from "../state/assets";
++import { environmentThreadShells } from "../state/threads";
+ import { useEnvironmentIdentities } from "../state/environments";
+ import { useOrchestrationCommand } from "../state/use-orchestration-command";
+ import { useThreadRunningTerminalIds } from "../state/terminalSessions";
+@@ -1583,3 +1585,328 @@ describe("sidebar thread project name", () => {
        .toBeInTheDocument();
    });
  });
@@ -26131,19 +26146,144 @@ index 69edfcefb86d3214e2094d7d8a866d9d52e46762..c945217c8f9abf2a13f3fb5fd808ddf0
 +    expect(sessions(), "a group in a closed section was collapsed too").not.toContain("old");
 +  });
 +});
++
++describe("sidebar side chats", () => {
++  it("settles one from its row or all from the thread menu, and leaves subagents alone", async () => {
++    await using _viewport = await useDesktopViewport();
++    using stack = new DisposableStack();
++    stack.defer(() => localStorage.clear());
++    localStorage.clear();
++    const style = document.createElement("style");
++    style.textContent = appCss;
++    document.head.append(style);
++    stack.defer(() => style.remove());
++    const proj = project("t3code");
++    const environmentId = proj.environmentId;
++    const lead = threadShell(proj.id, 0);
++    const child = (name: string, sideChat: boolean, extra = {}) =>
++      makeThreadFixture({
++        environmentId,
++        projectId: proj.id,
++        id: ThreadId.make(name),
++        title: name,
++        lineage: {
++          rootThreadId: lead.id,
++          parentThreadId: lead.id,
++          relationshipToParent: sideChat ? "fork" : "subagent",
++          ...(sideChat ? { sideChat } : {}),
++        },
++        ...extra,
++      });
++    const settled = { settledOverride: "settled", settledAt: "2026-01-01T00:00:00.000Z" };
++    const family = [
++      child("one", true),
++      child("two", true),
++      child("past", true, settled),
++      child("agent", false),
++    ];
++    const run = vi.fn().mockResolvedValue(AsyncResult.success(undefined));
++    vi.mocked(useProjects).mockReturnValue([proj]);
++    vi.mocked(useQuietThreadShells).mockReturnValue([lead]);
++    vi.mocked(useServerConfigs).mockReturnValue(
++      new Map([
++        [
++          environmentId,
++          {
++            environment: { capabilities: { threadSettlement: true } },
++          } as unknown as EnvironmentServerConfig,
++        ],
++      ]),
++    );
++    vi.mocked(readEnvironmentServerConfigLoaded).mockReturnValue(true);
++    vi.mocked(useOrchestrationCommand).mockReturnValue(run);
++    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
++    vi.mocked(useChildThreadFamily).mockReturnValue(family);
++    // The real read, so the menu opens only if it looks the family up the way the app does.
++    const threadsAtom = vi
++      .spyOn(environmentThreadShells, "environmentThreadsAtom")
++      .mockReturnValue(Atom.make([lead, ...family].map((shell) => shell.source)));
++    const shellAtom = vi
++      .spyOn(environmentThreadShells, "quietThreadShellAtom")
++      .mockImplementation((ref) =>
++        Atom.make(family.find((shell) => shell.id === ref?.threadId) ?? null),
++      );
++    stack.defer(() => {
++      threadsAtom.mockRestore();
++      shellAtom.mockRestore();
++      vi.mocked(useServerConfigs).mockReset();
++      vi.mocked(readEnvironmentServerConfigLoaded).mockReset();
++      vi.mocked(useOrchestrationCommand).mockReset();
++      vi.mocked(useChildThreadFamily).mockReset();
++      for (const { id } of family) {
++        ThreadUndo.invalidate("settle", scopedThreadKey(scopeThreadRef(environmentId, id)));
++      }
++    });
++
++    await using screen = await render(
++      <SidebarProvider>
++        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
++      </SidebarProvider>,
++    );
++    const row = (name: string) =>
++      page.elementLocator(
++        screen.container.querySelector(`[data-sidebar-row="agent:local:${name}"]`)!.parentElement!,
++      );
++    await expect.element(screen.getByText("one", { exact: true })).toBeVisible();
++    expect(
++      row("agent").getByRole("button", { name: "Settle thread", exact: true }).query(),
++      "a subagent settles by itself",
++    ).toBeNull();
++
++    await userEvent.hover(row("one"));
++    const settleIcon = row("one").getByRole("button", { name: "Settle thread" }).element();
++    const statusSlot = screen.container.querySelector('[class*="group/sidebar-status-slot"]')!;
++    expect(
++      settleIcon.querySelector("svg")!.getBoundingClientRect().right,
++      "ends where the session row's time and Settle end",
++    ).toBeCloseTo(statusSlot.getBoundingClientRect().right, 1);
++    await userEvent.click(row("one").getByRole("button", { name: "Settle thread", exact: true }));
++    expect(run).toHaveBeenCalledExactlyOnceWith({ environmentId, input: { threadId: "one" } });
++
++    run.mockClear();
++    await userEvent.click(screen.getByRole("button", { name: "1 settled", exact: true }));
++    await userEvent.hover(row("past"));
++    await userEvent.click(
++      row("past").getByRole("button", { name: "Un-settle thread", exact: true }),
++    );
++    expect(run).toHaveBeenCalledExactlyOnceWith({
++      environmentId,
++      input: { threadId: "past", reason: "user" },
++    });
++
++    run.mockClear();
++    await userEvent.click(screen.getByText("Thread 0", { exact: true }), { button: "right" });
++    await userEvent.click(page.getByText("Settle all side chats"));
++    await expect
++      .poll(() => run.mock.calls.map(([call]) => call.input.threadId).toSorted())
++      .toEqual(["one", "two"]);
++  });
++});
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..26596f41adca1500a17b70ccceab211980024c64 100644
+index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..fb6708eaf05ba9abf7369c330bdd065e073c6651 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
-@@ -272,6 +272,7 @@ import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
- import { onNavigationBlocked } from "../lib/navigationBlockers";
+@@ -156,6 +156,7 @@ import {
+   usePrimaryEnvironmentId,
+ } from "../state/environments";
+ import {
++  readChildThreadFamily,
+   readThreadShell,
+   useAllEnvironmentProjectSnapshotsReady,
+   useDelegatedUnderParent,
+@@ -273,6 +274,7 @@ import { onNavigationBlocked } from "../lib/navigationBlockers";
  import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
  import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
-+import { setAllAgentTreesExpanded } from "./sidebar/SidebarNestedSubagents";
  import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
++import { openSideChatsUnder, setAllAgentTreesExpanded } from "./sidebar/SidebarNestedSubagents";
  import {
    composerDraftHasUserContent,
-@@ -713,6 +714,15 @@ function useSidebarThreads(input: {
+   DraftId,
+@@ -713,6 +715,15 @@ function useSidebarThreads(input: {
      toggleSnoozedShelf: () => setSnoozedShelfExpanded((value) => !value),
      workingShelfExpanded,
      toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
@@ -26159,7 +26299,7 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..26596f41adca1500a17b70ccceab2119
      projectFolders,
      toggleProjectFolder: (group: SidebarProjectSnapshot) => {
        const keys = sidebarFolderExpansionKeys(group);
-@@ -1475,6 +1485,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1475,6 +1486,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
      toggleSnoozedShelf,
      workingShelfExpanded,
      toggleWorkingShelf,
@@ -26167,7 +26307,7 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..26596f41adca1500a17b70ccceab2119
      projectFolders,
      toggleProjectFolder,
      toggleProjectFolderShowAll,
-@@ -1509,20 +1520,35 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1509,20 +1521,35 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
    });
  
    const setThreadGroups = useSetThreadGroups();
@@ -26217,7 +26357,35 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..26596f41adca1500a17b70ccceab2119
    // Unpin group also covers pinned members the outline hides (other projects, snoozed, settled),
    // since any of them would bring the group back to Pinned.
    const pinnedThreadsByGroup = threadGroups(
-@@ -3779,6 +3805,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3370,6 +3397,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+           thread.environmentId,
+           messages,
+         );
++        const openSideChats = openSideChatsUnder(thread.id, readChildThreadFamily(threadRef));
+         // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
+         const wasPoppedOut = isThreadPoppedOut(threadRef);
+         const clicked = await settlePromise(() =>
+@@ -3414,6 +3442,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+                   titleRegeneration: configLoaded,
+                 },
+                 snoozePresets,
++                openSideChatCount: openSideChats.length,
+                 confirmsDelete: confirmThreadDelete,
+               },
+               messages,
+@@ -3460,6 +3489,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+           case "unsettle":
+             attemptUnsettle(threadRef);
+             return;
++          case "settle-side-chats":
++            for (const chat of openSideChats) {
++              attemptSettle(scopeThreadRef(chat.environmentId, chat.id));
++            }
++            return;
+           case "unsnooze":
+             attemptUnsnooze(threadRef);
+             return;
+@@ -3779,6 +3813,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                    onOpenAddProject={openAddProjectCommandPalette}
                  />
                }
@@ -26376,13 +26544,13 @@ index 0a00a54543ee6d4fea408944d78986ced083e47e..3fe57f04dd07e16d0fc6165b98a7ca01
                    <button
 diff --git a/apps/web/src/components/sidebar/SidebarNestedSubagents.test.ts b/apps/web/src/components/sidebar/SidebarNestedSubagents.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..dc1b5fed134c1339905b00c570e94af44f03f12e
+index 0000000000000000000000000000000000000000..10b841578d62c7228ca0eab3c282e26c4b32ee32
 --- /dev/null
 +++ b/apps/web/src/components/sidebar/SidebarNestedSubagents.test.ts
-@@ -0,0 +1,36 @@
+@@ -0,0 +1,47 @@
 +import { expect, it } from "vite-plus/test";
 +
-+import { childThreadTree } from "./SidebarNestedSubagents";
++import { childThreadTree, openSideChatsUnder } from "./SidebarNestedSubagents";
 +
 +const child = (
 +  id: string,
@@ -26416,12 +26584,23 @@ index 0000000000000000000000000000000000000000..dc1b5fed134c1339905b00c570e94af4
 +    ["older", false, []],
 +  ]);
 +});
++
++it("finds the side chats still open under a thread, at any depth", () => {
++  const open = openSideChatsUnder("root", [
++    child("chat", "root", 1, { sideChat: true }),
++    child("settled chat", "root", 2, { sideChat: true, settled: true }),
++    child("agent", "root", 3, { settled: true }),
++    child("nested chat", "agent", 4, { sideChat: true }),
++    child("other chat", "elsewhere", 5, { sideChat: true }),
++  ]);
++  expect(open.map((shell) => shell.id)).toEqual(["chat", "nested chat"]);
++});
 diff --git a/apps/web/src/components/sidebar/SidebarNestedSubagents.tsx b/apps/web/src/components/sidebar/SidebarNestedSubagents.tsx
 new file mode 100644
-index 0000000000000000000000000000000000000000..23ef9409e3db19257bf0082134c6b3bc8f244c21
+index 0000000000000000000000000000000000000000..3b96b339da2b0a6d86188b418335468e8ad8c717
 --- /dev/null
 +++ b/apps/web/src/components/sidebar/SidebarNestedSubagents.tsx
-@@ -0,0 +1,397 @@
+@@ -0,0 +1,475 @@
 +import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 +import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 +import {
@@ -26434,6 +26613,7 @@ index 0000000000000000000000000000000000000000..23ef9409e3db19257bf0082134c6b3bc
 +import { useGT } from "gt-react";
 +import {
 +  BotIcon,
++  CheckIcon,
 +  ChevronDownIcon,
 +  CircleAlertIcon,
 +  CircleCheckIcon,
@@ -26441,6 +26621,7 @@ index 0000000000000000000000000000000000000000..23ef9409e3db19257bf0082134c6b3bc
 +  CircleDotDashedIcon,
 +  MessageCircleQuestionIcon,
 +  MessagesSquareIcon,
++  Undo2Icon,
 +  UnplugIcon,
 +} from "lucide-react";
 +import { useState } from "react";
@@ -26452,6 +26633,10 @@ index 0000000000000000000000000000000000000000..23ef9409e3db19257bf0082134c6b3bc
 +import { buildThreadRouteParams } from "~/threadRoutes";
 +import { useUiStateStore } from "~/uiStateStore";
 +import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
++import { SharedTooltipTrigger } from "../ui/shared-tooltip";
++
++/** Settles or un-settles a side chat. Absent while its server cannot. */
++type SetSettled = ((threadRef: ScopedThreadRef, settled: boolean) => void) | undefined;
 +
 +// ponytail: fixed cap of 3 subagents, like @nathanclark's design; make it a setting if asked.
 +const VISIBLE = 3;
@@ -26513,6 +26698,18 @@ index 0000000000000000000000000000000000000000..23ef9409e3db19257bf0082134c6b3bc
 +        };
 +      });
 +  return nodesUnder(rootId);
++}
++
++/** The side chats under a thread, at any depth, that are not settled yet. */
++export function openSideChatsUnder<
++  T extends Pick<EnvironmentThreadShell, "id" | "createdAt" | "settledOverride" | "lineage">,
++>(rootId: string, shells: ReadonlyArray<T>): ReadonlyArray<T> {
++  const collect = (nodes: ReadonlyArray<ChildNode<T>>): ReadonlyArray<T> =>
++    nodes.flatMap(({ shell, children }) => [
++      ...(shell.lineage.sideChat === true && shell.settledOverride !== "settled" ? [shell] : []),
++      ...collect(children),
++    ]);
++  return collect(childThreadTree(rootId, shells));
 +}
 +
 +function useAgentTrees() {
@@ -26592,12 +26789,26 @@ index 0000000000000000000000000000000000000000..23ef9409e3db19257bf0082134c6b3bc
 + * A session's side chats and subagents, listed under its row. Settled ones wait behind a count.
 + * Design after @nathanclark (x.com/nathanclark/status/2130445090837704962).
 + */
-+export function SidebarNestedSubagents({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
++export function SidebarNestedSubagents({
++  threadRef,
++  onSetSettled,
++}: {
++  readonly threadRef: ScopedThreadRef;
++  readonly onSetSettled: SetSettled;
++}) {
 +  const { isOpen } = useAgentTrees();
 +  const nodes = childThreadTree(threadRef.threadId, useChildThreadFamily(threadRef));
 +  const threadKey = scopedThreadKey(threadRef);
 +  if (nodes.length === 0 || !isOpen(threadKey, nodes)) return null;
-+  return <ChildList nodes={nodes} ownerKey={threadKey} parentRow={threadKey} inSettled={false} />;
++  return (
++    <ChildList
++      nodes={nodes}
++      ownerKey={threadKey}
++      parentRow={threadKey}
++      inSettled={false}
++      onSetSettled={onSetSettled}
++    />
++  );
 +}
 +
 +interface ChildListProps {
@@ -26608,9 +26819,10 @@ index 0000000000000000000000000000000000000000..23ef9409e3db19257bf0082134c6b3bc
 +  readonly parentRow: string;
 +  /** The user already opened the settled row above, so nothing here hides again. */
 +  readonly inSettled: boolean;
++  readonly onSetSettled: SetSettled;
 +}
 +
-+function ChildList({ nodes, ownerKey, parentRow, inSettled }: ChildListProps) {
++function ChildList({ nodes, ownerKey, parentRow, inSettled, onSetSettled }: ChildListProps) {
 +  const gt = useGT();
 +  const { isChosen } = useAgentTrees();
 +  const [settledOpen, setSettledOpen] = useState(false);
@@ -26625,6 +26837,7 @@ index 0000000000000000000000000000000000000000..23ef9409e3db19257bf0082134c6b3bc
 +        first={isChosen(ownerKey) ? PAGE : sideChats + VISIBLE}
 +        parentRow={parentRow}
 +        inSettled={inSettled}
++        onSetSettled={onSetSettled}
 +      />
 +      {settled.length > 0 ? (
 +        <li>
@@ -26643,7 +26856,13 @@ index 0000000000000000000000000000000000000000..23ef9409e3db19257bf0082134c6b3bc
 +          </button>
 +          {settledOpen ? (
 +            <ul className="flex flex-col">
-+              <ChildRows nodes={settled} first={PAGE} parentRow={settledRow} inSettled />
++              <ChildRows
++                nodes={settled}
++                first={PAGE}
++                parentRow={settledRow}
++                inSettled
++                onSetSettled={onSetSettled}
++              />
 +            </ul>
 +          ) : null}
 +        </li>
@@ -26658,6 +26877,7 @@ index 0000000000000000000000000000000000000000..23ef9409e3db19257bf0082134c6b3bc
 +  readonly first: number;
 +  readonly parentRow: string;
 +  readonly inSettled: boolean;
++  readonly onSetSettled: SetSettled;
 +}) {
 +  const gt = useGT();
 +  const [extra, setExtra] = useState(0);
@@ -26671,6 +26891,7 @@ index 0000000000000000000000000000000000000000..23ef9409e3db19257bf0082134c6b3bc
 +          node={node}
 +          parentRow={props.parentRow}
 +          inSettled={props.inSettled}
++          onSetSettled={props.onSetSettled}
 +        />
 +      ))}
 +      {hidden > 0 ? (
@@ -26694,11 +26915,14 @@ index 0000000000000000000000000000000000000000..23ef9409e3db19257bf0082134c6b3bc
 +  node: { shell, children },
 +  parentRow,
 +  inSettled,
++  onSetSettled,
 +}: {
 +  readonly node: ChildNode<EnvironmentThreadShell>;
 +  readonly parentRow: string;
 +  readonly inSettled: boolean;
++  readonly onSetSettled: SetSettled;
 +}) {
++  const gt = useGT();
 +  const navigate = useNavigate();
 +  const { isOpen, setExpanded } = useAgentTrees();
 +  const ref = scopeThreadRef(shell.environmentId, shell.id);
@@ -26707,6 +26931,9 @@ index 0000000000000000000000000000000000000000..23ef9409e3db19257bf0082134c6b3bc
 +  const expanded = isOpen(key, children);
 +  const count = inSettled ? children.length : children.filter((child) => !child.settled).length;
 +  const sideChat = shell.lineage.sideChat === true;
++  const isSettled = shell.settledOverride === "settled";
++  const settleLabel = isSettled ? gt`Un-settle thread` : gt`Settle thread`;
++  const status = inSettled ? null : <ChildStatus shell={shell} threadKey={key} />;
 +  // A side chat is a conversation, so it reads like a session row. A subagent stays in the back.
 +  const icon = sideChat ? (
 +    <MessagesSquareIcon aria-hidden className="size-3.5 shrink-0 text-sidebar-foreground/75" />
@@ -26717,7 +26944,7 @@ index 0000000000000000000000000000000000000000..23ef9409e3db19257bf0082134c6b3bc
 +    <li>
 +      <div
 +        className={cn(
-+          "relative flex min-w-0 items-center",
++          "group/child-row relative flex min-w-0 items-center",
 +          sideChat ? "text-sm text-sidebar-foreground" : "text-xs text-muted-foreground",
 +        )}
 +      >
@@ -26734,7 +26961,7 @@ index 0000000000000000000000000000000000000000..23ef9409e3db19257bf0082134c6b3bc
 +          data-sidebar-row={rowId}
 +          data-sidebar-parent={parentRow}
 +          className={cn(
-+            "flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md ps-4 pe-1 text-left outline-none hover:bg-sidebar-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
++            "flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md ps-4 pe-2.5 text-left outline-none hover:bg-sidebar-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
 +            sideChat ? "h-7" : "h-6",
 +          )}
 +          onClick={() =>
@@ -26750,11 +26977,41 @@ index 0000000000000000000000000000000000000000..23ef9409e3db19257bf0082134c6b3bc
 +          {count > 0 && !expanded ? (
 +            <span className="shrink-0 text-xs tabular-nums">{count}</span>
 +          ) : null}
-+          {inSettled ? null : <ChildStatus shell={shell} threadKey={key} />}
++          {sideChat && onSetSettled ? (
++            // Always the width of a status icon, so the title keeps its room when Settle shows.
++            <span className="flex w-3.5 shrink-0 group-any-hover/child-row:opacity-0 group-has-[[data-settle]:focus-visible]/child-row:opacity-0">
++              {status}
++            </span>
++          ) : (
++            status
++          )}
 +        </button>
++        {sideChat && onSetSettled ? (
++          <SharedTooltipTrigger
++            side="right"
++            label={settleLabel}
++            render={
++              <button
++                type="button"
++                data-settle
++                aria-label={settleLabel}
++                onClick={() => onSetSettled(ref, !isSettled)}
++                className="pointer-events-none absolute inset-y-0 end-0 flex cursor-pointer items-center rounded-md ps-1.5 pe-2.5 text-muted-foreground opacity-0 outline-none hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring group-any-hover/child-row:pointer-events-auto group-any-hover/child-row:opacity-100"
++              />
++            }
++          >
++            {isSettled ? <Undo2Icon className="size-3.5" /> : <CheckIcon className="size-3.5" />}
++          </SharedTooltipTrigger>
++        ) : null}
 +      </div>
 +      {children.length > 0 && expanded ? (
-+        <ChildList nodes={children} ownerKey={key} parentRow={rowId} inSettled={inSettled} />
++        <ChildList
++          nodes={children}
++          ownerKey={key}
++          parentRow={rowId}
++          inSettled={inSettled}
++          onSetSettled={onSetSettled}
++        />
 +      ) : null}
 +    </li>
 +  );
@@ -26816,7 +27073,7 @@ index 0000000000000000000000000000000000000000..23ef9409e3db19257bf0082134c6b3bc
 +    }
 +  })();
 +  return Icon === null ? null : (
-+    <Icon role="img" aria-label={label} className={cn("me-1 size-3.5 shrink-0", className)} />
++    <Icon role="img" aria-label={label} className={cn("size-3.5 shrink-0", className)} />
 +  );
 +}
 diff --git a/apps/web/src/components/sidebar/SidebarThreadGroup.tsx b/apps/web/src/components/sidebar/SidebarThreadGroup.tsx
@@ -26902,7 +27159,7 @@ index 675cef461b397006bf256c277a38719c2acb76ed..fca80ce93ead1f2734d6aa7cc78866b2
          <SidebarHeaderIconButton
            label={gt`New thread`}
 diff --git a/apps/web/src/components/sidebar/SidebarThreadRow.tsx b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
-index ed3a4eb73040ad166341d5c7b605e47a8684dc68..093ff310eea2e7c5264518714b5ad95a7510b86b 100644
+index ed3a4eb73040ad166341d5c7b605e47a8684dc68..1f00b20f2fcf924df336e82fe2a9b097c85542e5 100644
 --- a/apps/web/src/components/sidebar/SidebarThreadRow.tsx
 +++ b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
 @@ -31,6 +31,7 @@ import {
@@ -26913,10 +27170,20 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..093ff310eea2e7c5264518714b5ad95a
  import { secondTick, toServerClock } from "@t3tools/client-runtime/clock";
  import {
    AuthOrchestrationOperateScope,
-@@ -1511,6 +1512,20 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1511,6 +1512,30 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
    ) : null;
    const showPin =
      props.isPinned && (!sortable?.isDragging || (props.dragOverPinned && props.dropVerb === null));
++  const nestedSubagents = props.preview ? null : (
++    <SidebarNestedSubagents
++      threadRef={threadRef}
++      onSetSettled={
++        props.settlementSupported
++          ? (childRef, settled) => (settled ? onSettle : onUnsettle)(childRef)
++          : undefined
++      }
++    />
++  );
 +  // A preview's sample thread has no family to read.
 +  const subagentsToggle = props.preview ? null : (
 +    <SidebarSubagentsToggle
@@ -26934,7 +27201,7 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..093ff310eea2e7c5264518714b5ad95a
    const pinIndicator = showPin ? (
      props.pinningSupported && canOperateThread && !sortable?.isDragging ? (
        <SharedTooltipTrigger
-@@ -1968,7 +1983,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1968,7 +1993,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                    ? "flex flex-col justify-center px-2.5 py-1.5"
                    : "flex h-9 items-center gap-2.5 px-2.5",
                  // Lines titles up with the folder name, past its chevron and icon.
@@ -26943,7 +27210,7 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..093ff310eea2e7c5264518714b5ad95a
                )}
                onClick={handleClick}
                onPointerEnter={intentPrefetch.onPointerEnter}
-@@ -1980,6 +1995,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1980,6 +2005,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
              />
            }
          >
@@ -26951,7 +27218,7 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..093ff310eea2e7c5264518714b5ad95a
            {/* `contents` keeps one-line rows a single flex row. */}
            <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
              {inFolder ? null : (
-@@ -2000,7 +2016,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2000,7 +2026,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                </span>
              )}
              {outline ? projectFavicon : null}
@@ -26959,7 +27226,7 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..093ff310eea2e7c5264518714b5ad95a
              {title}
              {outline ? (
                // The title keeps most of the line: a long machine name truncates first.
-@@ -2010,6 +2025,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2010,6 +2035,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
              ) : multiline ? (
                titleLineItems
              ) : null}
@@ -26967,15 +27234,15 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..093ff310eea2e7c5264518714b5ad95a
              {pinIndicator}
              {hostPressureIcon}
              {multiline || !shows("terminals") ? null : terminalStatusIcon}
-@@ -2163,6 +2179,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2163,6 +2189,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
            </div>
            {multiline ? metaLine : null}
          </ThreadHoverCardTrigger>
-+        {props.preview ? null : <SidebarNestedSubagents threadRef={threadRef} />}
++        {nestedSubagents}
        </li>
      );
    }
-@@ -2207,6 +2224,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2207,6 +2234,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
            />
          }
        >
@@ -26983,7 +27250,7 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..093ff310eea2e7c5264518714b5ad95a
          {/* Set through a class, not an inline height: without app CSS (browser tests), the
              unstyled contents would overflow a fixed height onto the next card. */}
          <div
-@@ -2230,7 +2248,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2230,7 +2258,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                  LINE_BADGE_ROOM_CLASS_NAME,
                )}
              >
@@ -26991,7 +27258,7 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..093ff310eea2e7c5264518714b5ad95a
                {renderLine("top", topTokens.slice(0, leadingTopTokens))}
                {/* Left of the status slot, the pin would slide when hover swaps the
                    label for the wider row controls. */}
-@@ -2259,9 +2276,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2259,9 +2286,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                            // put it.
                            snoozeMenuOpen && "absolute right-0 opacity-0",
                          ),
@@ -27004,14 +27271,59 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..093ff310eea2e7c5264518714b5ad95a
                    {statusInSlot && statusNode !== null ? (
                      statusNode
                    ) : timeInStatusSlot ? (
-@@ -2353,6 +2372,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2353,6 +2382,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
            {metaLine}
          </div>
        </ThreadHoverCardTrigger>
-+      {props.preview ? null : <SidebarNestedSubagents threadRef={threadRef} />}
++      {nestedSubagents}
      </li>
    );
  });
+diff --git a/apps/web/src/components/threadActionMenu.logic.ts b/apps/web/src/components/threadActionMenu.logic.ts
+index 67aee61eabd8cfda550b3c5df3b4b56aff4c876b..c7ed896f6f6da44905f397ab01486bae58ba2913 100644
+--- a/apps/web/src/components/threadActionMenu.logic.ts
++++ b/apps/web/src/components/threadActionMenu.logic.ts
+@@ -14,6 +14,7 @@ export type ThreadActionMenuId =
+   | "unpin"
+   | "settle"
+   | "unsettle"
++  | "settle-side-chats"
+   | "auto-settle"
+   | "auto-settle:enabled"
+   | "auto-settle:disabled"
+@@ -153,6 +154,8 @@ export type SidebarThreadMenuState = Omit<
+   "canFind" | "autoSettleEnabled" | "groups" | "supports"
+ > & {
+   readonly supports: Omit<ThreadActionMenuState["supports"], "autoSettleOptOut">;
++  /** Side chats of this thread that are not settled yet. */
++  readonly openSideChatCount?: number;
+   /** Delete asks first only while the confirm setting is on, so only then does it read Delete…. */
+   readonly confirmsDelete: boolean;
+ };
+@@ -199,6 +202,7 @@ export function isThreadTriageAction(action: string): boolean {
+   return (
+     action === "settle" ||
+     action === "unsettle" ||
++    action === "settle-side-chats" ||
+     action === "snooze" ||
+     action === "unsnooze" ||
+     action.startsWith("snooze:")
+@@ -410,6 +414,15 @@ export function buildSidebarThreadMenuItems(
+                 id: "settle" as const,
+                 label: resolve(msg({ context: "verb, settle the thread" })`Settle`),
+               },
++          ...(state.openSideChatCount
++            ? [
++                {
++                  id: "settle-side-chats" as const,
++                  label: resolve(msg("Settle all side chats")),
++                  detail: String(state.openSideChatCount),
++                },
++              ]
++            : []),
+         ]
+       : []),
+     ...(state.hasCompletedRun && !state.isRunning
 diff --git a/apps/web/src/components/ui/standalone-page.tsx b/apps/web/src/components/ui/standalone-page.tsx
 index 987c4c09a91156d50d6cf1396f20cfc88adf4ad3..7102f8d40b326a60445d9b69527b7a7725e1912f 100644
 --- a/apps/web/src/components/ui/standalone-page.tsx
@@ -29084,10 +29396,10 @@ index bd8c201a3db18a0ec978698295062c57dcdb394b..421237438f29b3a5843f6d81382bbdd8
                fallback={
                  <p className="p-6 text-sm text-muted-foreground" role="status">
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 34964e2ec965646930452aedfc62edfcd9f831c6..935e869455b65b62525583e4ca4e85055887219a 100644
+index 34964e2ec965646930452aedfc62edfcd9f831c6..2c3392c80188b8cf4be86a1077fb7e2a290ba6c4 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -23842,5 +23842,40 @@
+@@ -23842,5 +23842,41 @@
    "db7510b9fd01d062": "Überschreibungen",
    "4b0d04596075e4c8": "Jedes Repository verwendet das Standardkonto. Füge eine Überschreibung hinzu, um für einen Besitzer oder ein Repository eine andere Anmeldung zu verwenden.",
    "1c62629150f90c20": "Alle Repositorys dieses Besitzers",
@@ -29127,13 +29439,14 @@ index 34964e2ec965646930452aedfc62edfcd9f831c6..935e869455b65b62525583e4ca4e8505
 +  "aec7232909cbdd7d": "Graph vergrößern",
 +  "1165e8fad8e3e91d": "Workflows durchsuchen",
 +  "05fac5d02583f029": "Letzte Aktivität",
-+  "26be22ed9a455bc7": "Keine passenden Workflows"
++  "26be22ed9a455bc7": "Keine passenden Workflows",
++  "323fc526e0ca471b": "Alle Nebenchats erledigen"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index a89059b1c67683fcbf90298d259aba4b510012f6..01ce49b402475e11e2b63197c64753238acf3bf4 100644
+index a89059b1c67683fcbf90298d259aba4b510012f6..5bdbc5f5e8e0ab76b912dfd1f7c6bc515eb88446 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -23463,5 +23463,40 @@
+@@ -23463,5 +23463,41 @@
    "db7510b9fd01d062": "Overrides",
    "4b0d04596075e4c8": "Every repository uses the default account. Add an override to use another login for one owner or repository.",
    "1c62629150f90c20": "All of this owner's repositories",
@@ -29173,13 +29486,14 @@ index a89059b1c67683fcbf90298d259aba4b510012f6..01ce49b402475e11e2b63197c6475323
 +  "aec7232909cbdd7d": "Expand graph",
 +  "1165e8fad8e3e91d": "Search workflows",
 +  "05fac5d02583f029": "Recent activity",
-+  "26be22ed9a455bc7": "No matching workflows"
++  "26be22ed9a455bc7": "No matching workflows",
++  "323fc526e0ca471b": "Settle all side chats"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index f922f792d50280a36abd934d3d9f79a6ebabd6d1..b0b7874bfdf996fa11a35fac01d7af307c0ee5ab 100644
+index f922f792d50280a36abd934d3d9f79a6ebabd6d1..d8c22e501f925f91b4966e568405fb009d3a81b4 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -23771,5 +23771,40 @@
+@@ -23771,5 +23771,41 @@
    "db7510b9fd01d062": "Anulaciones",
    "4b0d04596075e4c8": "Todos los repositorios usan la cuenta predeterminada. Añade una anulación para usar otro inicio de sesión en un propietario o repositorio.",
    "1c62629150f90c20": "Todos los repositorios de este propietario",
@@ -29219,13 +29533,14 @@ index f922f792d50280a36abd934d3d9f79a6ebabd6d1..b0b7874bfdf996fa11a35fac01d7af30
 +  "aec7232909cbdd7d": "Ampliar grafo",
 +  "1165e8fad8e3e91d": "Buscar flujos de trabajo",
 +  "05fac5d02583f029": "Actividad reciente",
-+  "26be22ed9a455bc7": "No hay flujos coincidentes"
++  "26be22ed9a455bc7": "No hay flujos coincidentes",
++  "323fc526e0ca471b": "Resolver todos los chats laterales"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index c5b41e43285c4ea48077b0dec7bafc231bf846df..f6be9acea2ae6b9daad5c64a60f5c305e30e9d0f 100644
+index c5b41e43285c4ea48077b0dec7bafc231bf846df..a99d5e446a4037e04b68756fa5ef0371999b5fbc 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -23879,5 +23879,40 @@
+@@ -23879,5 +23879,41 @@
    "db7510b9fd01d062": "Remplacements",
    "4b0d04596075e4c8": "Chaque dépôt utilise le compte par défaut. Ajoutez un remplacement pour utiliser un autre identifiant pour un propriétaire ou un dépôt.",
    "1c62629150f90c20": "Tous les dépôts de ce propriétaire",
@@ -29265,13 +29580,14 @@ index c5b41e43285c4ea48077b0dec7bafc231bf846df..f6be9acea2ae6b9daad5c64a60f5c305
 +  "aec7232909cbdd7d": "Agrandir le graphe",
 +  "1165e8fad8e3e91d": "Rechercher des workflows",
 +  "05fac5d02583f029": "Activité récente",
-+  "26be22ed9a455bc7": "Aucun workflow correspondant"
++  "26be22ed9a455bc7": "Aucun workflow correspondant",
++  "323fc526e0ca471b": "Clore toutes les discussions annexes"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index d9cad9478b6ad2d8cbd21ba2e0c647e82f55b724..0f746f288d05aadbeab0f0f12ceb92b27f6d7795 100644
+index d9cad9478b6ad2d8cbd21ba2e0c647e82f55b724..e1f7f9bbd5eb5349753f0200b4e146b58159247a 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -22697,5 +22697,41 @@
+@@ -22697,5 +22697,42 @@
    "db7510b9fd01d062": "上書き",
    "4b0d04596075e4c8": "すべてのリポジトリでデフォルトのアカウントを使用します。オーナーやリポジトリごとに別のログインを使うには、上書きを追加してください。",
    "1c62629150f90c20": "このオーナーのすべてのリポジトリ",
@@ -29312,13 +29628,14 @@ index d9cad9478b6ad2d8cbd21ba2e0c647e82f55b724..0f746f288d05aadbeab0f0f12ceb92b2
 +  "aec7232909cbdd7d": "グラフを拡大",
 +  "1165e8fad8e3e91d": "ワークフローを検索",
 +  "05fac5d02583f029": "最近のアクティビティ",
-+  "26be22ed9a455bc7": "一致するワークフローはありません"
++  "26be22ed9a455bc7": "一致するワークフローはありません",
++  "323fc526e0ca471b": "すべてのサイドチャットを対応済みにする"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index e262f8882a560a73cc63c2a21f859493610d7023..0db03ca8621a731753f4f5bcd3756cf3e70e69a0 100644
+index e262f8882a560a73cc63c2a21f859493610d7023..89e321910ac85a3c8fcc4931d71cd6c3d7c070f6 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -22516,5 +22516,41 @@
+@@ -22516,5 +22516,42 @@
    "db7510b9fd01d062": "재정의",
    "4b0d04596075e4c8": "모든 저장소가 기본 계정을 사용합니다. 소유자나 저장소별로 다른 로그인을 사용하려면 재정의를 추가하세요.",
    "1c62629150f90c20": "이 소유자의 모든 저장소",
@@ -29359,13 +29676,14 @@ index e262f8882a560a73cc63c2a21f859493610d7023..0db03ca8621a731753f4f5bcd3756cf3
 +  "aec7232909cbdd7d": "그래프 확대",
 +  "1165e8fad8e3e91d": "워크플로 검색",
 +  "05fac5d02583f029": "최근 활동",
-+  "26be22ed9a455bc7": "일치하는 워크플로 없음"
++  "26be22ed9a455bc7": "일치하는 워크플로 없음",
++  "323fc526e0ca471b": "모든 사이드 채팅 정리"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index b73e59f554207e79e6085bd99cc79f97af8431c9..c50c6b61497dfad7345ca3cafc38505710882977 100644
+index b73e59f554207e79e6085bd99cc79f97af8431c9..fded4c8759560ce192d1f50e82c0ca63b795df44 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -25474,5 +25474,40 @@
+@@ -25474,5 +25474,41 @@
    "db7510b9fd01d062": "Nadpisania",
    "4b0d04596075e4c8": "Każde repozytorium używa konta domyślnego. Dodaj nadpisanie, aby użyć innego loginu dla właściciela lub repozytorium.",
    "1c62629150f90c20": "Wszystkie repozytoria tego właściciela",
@@ -29405,13 +29723,14 @@ index b73e59f554207e79e6085bd99cc79f97af8431c9..c50c6b61497dfad7345ca3cafc385057
 +  "aec7232909cbdd7d": "Powiększ graf",
 +  "1165e8fad8e3e91d": "Szukaj przepływów pracy",
 +  "05fac5d02583f029": "Ostatnia aktywność",
-+  "26be22ed9a455bc7": "Brak pasujących przepływów pracy"
++  "26be22ed9a455bc7": "Brak pasujących przepływów pracy",
++  "323fc526e0ca471b": "Dokończ wszystkie czaty boczne"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 8efbd6f1fc591d1ae01e0225516daae350b03ec9..47df7cc55b24cc5c06120078bb36320361f4d234 100644
+index 8efbd6f1fc591d1ae01e0225516daae350b03ec9..d62167644526332764ab11d04fa8890aad445f3e 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -23780,5 +23780,40 @@
+@@ -23780,5 +23780,41 @@
    "db7510b9fd01d062": "Substituições",
    "4b0d04596075e4c8": "Todos os repositórios usam a conta padrão. Adicione uma substituição para usar outro login em um proprietário ou repositório.",
    "1c62629150f90c20": "Todos os repositórios deste proprietário",
@@ -29451,13 +29770,14 @@ index 8efbd6f1fc591d1ae01e0225516daae350b03ec9..47df7cc55b24cc5c06120078bb363203
 +  "aec7232909cbdd7d": "Expandir grafo",
 +  "1165e8fad8e3e91d": "Pesquisar fluxos de trabalho",
 +  "05fac5d02583f029": "Atividade recente",
-+  "26be22ed9a455bc7": "Nenhum fluxo correspondente"
++  "26be22ed9a455bc7": "Nenhum fluxo correspondente",
++  "323fc526e0ca471b": "Concluir todos os chats paralelos"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 6e23e9bbe173b4deeb766fa3d1116f6fa036a65e..f2582443758cd8cb757ed7eab962fd32a13c5094 100644
+index 6e23e9bbe173b4deeb766fa3d1116f6fa036a65e..9f01ebc5a57c08967d0b98c37bdf11b21c23211f 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -25314,5 +25314,40 @@
+@@ -25314,5 +25314,41 @@
    "db7510b9fd01d062": "Переопределения",
    "4b0d04596075e4c8": "Все репозитории используют аккаунт по умолчанию. Добавьте переопределение, чтобы использовать другой вход для владельца или репозитория.",
    "1c62629150f90c20": "Все репозитории этого владельца",
@@ -29497,13 +29817,14 @@ index 6e23e9bbe173b4deeb766fa3d1116f6fa036a65e..f2582443758cd8cb757ed7eab962fd32
 +  "aec7232909cbdd7d": "Развернуть граф",
 +  "1165e8fad8e3e91d": "Поиск процессов",
 +  "05fac5d02583f029": "Последняя активность",
-+  "26be22ed9a455bc7": "Нет подходящих процессов"
++  "26be22ed9a455bc7": "Нет подходящих процессов",
++  "323fc526e0ca471b": "Разобрать все боковые чаты"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 1262cce2afc5dd088545fe064c0af8551f0a95c7..857624b1a5f433f133835a211e562e57ad2fe52c 100644
+index 1262cce2afc5dd088545fe064c0af8551f0a95c7..de7fd648c85733da5c7a0be1c6914ef68aad103d 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -23604,5 +23604,40 @@
+@@ -23604,5 +23604,41 @@
    "db7510b9fd01d062": "Åsidosättningar",
    "4b0d04596075e4c8": "Alla repon använder standardkontot. Lägg till en åsidosättning för att använda en annan inloggning för en ägare eller ett repo.",
    "1c62629150f90c20": "Alla repon som ägaren har",
@@ -29543,13 +29864,14 @@ index 1262cce2afc5dd088545fe064c0af8551f0a95c7..857624b1a5f433f133835a211e562e57
 +  "aec7232909cbdd7d": "Förstora graf",
 +  "1165e8fad8e3e91d": "Sök arbetsflöden",
 +  "05fac5d02583f029": "Senaste aktivitet",
-+  "26be22ed9a455bc7": "Inga matchande arbetsflöden"
++  "26be22ed9a455bc7": "Inga matchande arbetsflöden",
++  "323fc526e0ca471b": "Markera alla sidochattar som klara"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 0894dbe5e15b50aec2fbc84a1e985e140db219cd..3250764df2361c5895b5374902b83e19586a4d41 100644
+index 0894dbe5e15b50aec2fbc84a1e985e140db219cd..8f869d3da711fd26d956caa5bb7668f36c45725b 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -22128,5 +22128,42 @@
+@@ -22128,5 +22128,43 @@
    "db7510b9fd01d062": "覆盖",
    "4b0d04596075e4c8": "所有仓库都使用默认账户。添加覆盖即可为某个所有者或仓库使用其他登录账户。",
    "1c62629150f90c20": "此所有者的所有仓库",
@@ -29591,7 +29913,8 @@ index 0894dbe5e15b50aec2fbc84a1e985e140db219cd..3250764df2361c5895b5374902b83e19
 +  "aec7232909cbdd7d": "放大图表",
 +  "1165e8fad8e3e91d": "搜索工作流",
 +  "05fac5d02583f029": "最近活动",
-+  "26be22ed9a455bc7": "没有匹配的工作流"
++  "26be22ed9a455bc7": "没有匹配的工作流",
++  "323fc526e0ca471b": "搞定所有侧聊"
  }
 diff --git a/apps/web/src/lib/copyThreadReference.ts b/apps/web/src/lib/copyThreadReference.ts
 index 069e8090a657f5594ed2e113eed9ccaecacce8b5..c57c64e92156ae5dbb51d35f04f711a50de5b8c8 100644
@@ -29800,7 +30123,7 @@ index 0000000000000000000000000000000000000000..5e01bc092cc36cf0ff550cc2ee34a7c8
 +  release();
 +});
 diff --git a/apps/web/src/state/entities.ts b/apps/web/src/state/entities.ts
-index e2589e23b1016388d9358c459ea60a5617df509f..868aaca1436610a03bd84b6a1ad64939ead06544 100644
+index e2589e23b1016388d9358c459ea60a5617df509f..fcd0489d09400b0b676847de0f191d0ed8a081c4 100644
 --- a/apps/web/src/state/entities.ts
 +++ b/apps/web/src/state/entities.ts
 @@ -1,7 +1,7 @@
@@ -29857,7 +30180,7 @@ index e2589e23b1016388d9358c459ea60a5617df509f..868aaca1436610a03bd84b6a1ad64939
  /** Thread shells minus those the tag filter hides, for lists that show threads to the user. */
  export function useVisibleThreadShells(enabled = true): ReadonlyArray<EnvironmentThreadShell> {
    return useAtomValue(
-@@ -612,6 +620,66 @@ export function useThreadHasSubagents(ref: ScopedThreadRef | null): boolean {
+@@ -612,6 +620,70 @@ export function useThreadHasSubagents(ref: ScopedThreadRef | null): boolean {
    );
  }
  
@@ -29919,6 +30242,10 @@ index e2589e23b1016388d9358c459ea60a5617df509f..868aaca1436610a03bd84b6a1ad64939
 + */
 +export function useChildThreadFamily(ref: ScopedThreadRef): ReadonlyArray<EnvironmentThreadShell> {
 +  return useAtomValue(childThreadFamilyAtomFamily(threadKey(ref)));
++}
++
++export function readChildThreadFamily(ref: ScopedThreadRef): ReadonlyArray<EnvironmentThreadShell> {
++  return appAtomRegistry.get(childThreadFamilyAtomFamily(threadKey(ref)));
 +}
 +
  const EMPTY_NODE_ID_SET: ReadonlySet<NodeId> = new Set();
