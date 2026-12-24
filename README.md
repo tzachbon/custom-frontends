@@ -38,7 +38,7 @@ npx t3extensions install https://raw.githubusercontent.com/tzachbon/custom-front
 ### Side chats and subagents in the sidebar
 
 - A chevron opens or closes each session, subagent and group (groups need Thread groups turned on in Settings, Labs). Collapse all and Expand all sit next to the search bar.
-- Side chats come first. Click one to open it beside its main chat.
+- Side chats come first. Click one to open it beside its main chat. The row of the one you have open is highlighted, like its main chat's.
 - Subagents sit below in smaller text, nested under the agent that started them, however deep they go.
 - Hover a side chat and click the check mark to settle it. To settle all of a chat's side chats at once, right-click the chat and choose "Settle all side chats".
 - Settled ones wait behind a count until you click it. Hover a settled side chat there to un-settle it.

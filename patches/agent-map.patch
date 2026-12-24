@@ -25908,10 +25908,18 @@ index a30422e3e2d159292f5b7f47c00ff269129db886..b1acc09829f762d8b134dd53449f46fd
        return <WorkflowIcon className="size-3 shrink-0" />;
      case "device":
 diff --git a/apps/web/src/components/Sidebar.browser.test.tsx b/apps/web/src/components/Sidebar.browser.test.tsx
-index 69edfcefb86d3214e2094d7d8a866d9d52e46762..a6feec25cf55d2f20f4601f76e4966e9be2ad4b0 100644
+index 69edfcefb86d3214e2094d7d8a866d9d52e46762..ef448e60f4ecef0173031384e6d463c5cd34f346 100644
 --- a/apps/web/src/components/Sidebar.browser.test.tsx
 +++ b/apps/web/src/components/Sidebar.browser.test.tsx
-@@ -28,7 +28,7 @@ import {
+@@ -13,6 +13,7 @@ import {
+   scopeThreadRef,
+ } from "@t3tools/client-runtime/environment";
+ import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
++import { useRightPanelStore } from "../rightPanelStore";
+ import * as shelfHooks from "../state/olderSettledShelf";
+ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+ import {
+@@ -28,7 +29,7 @@ import {
  } from "@t3tools/contracts";
  import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
  import { isMacPlatform } from "@t3tools/shared/keybindings";
@@ -25920,7 +25928,7 @@ index 69edfcefb86d3214e2094d7d8a866d9d52e46762..a6feec25cf55d2f20f4601f76e4966e9
  import { describe, expect, it, vi } from "vite-plus/test";
  import { page, userEvent } from "vite-plus/test/browser";
  import { useState } from "react";
-@@ -45,11 +45,13 @@ import { I18nProvider } from "../i18n/I18nProvider";
+@@ -45,11 +46,13 @@ import { I18nProvider } from "../i18n/I18nProvider";
  import {
    readEnvironmentServerConfigLoaded,
    readThreadShell,
@@ -25934,7 +25942,7 @@ index 69edfcefb86d3214e2094d7d8a866d9d52e46762..a6feec25cf55d2f20f4601f76e4966e9
  import { useEnvironmentIdentities } from "../state/environments";
  import { useOrchestrationCommand } from "../state/use-orchestration-command";
  import { useThreadRunningTerminalIds } from "../state/terminalSessions";
-@@ -1583,3 +1585,328 @@ describe("sidebar thread project name", () => {
+@@ -1583,3 +1586,353 @@ describe("sidebar thread project name", () => {
        .toBeInTheDocument();
    });
  });
@@ -26196,7 +26204,10 @@ index 69edfcefb86d3214e2094d7d8a866d9d52e46762..a6feec25cf55d2f20f4601f76e4966e9
 +    );
 +    vi.mocked(readEnvironmentServerConfigLoaded).mockReturnValue(true);
 +    vi.mocked(useOrchestrationCommand).mockReturnValue(run);
-+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
++    vi.mocked(useThreadRouteTarget).mockReturnValue({
++      kind: "server",
++      threadRef: scopeThreadRef(environmentId, lead.id),
++    });
 +    vi.mocked(useChildThreadFamily).mockReturnValue(family);
 +    // The real read, so the menu opens only if it looks the family up the way the app does.
 +    const threadsAtom = vi
@@ -26229,6 +26240,28 @@ index 69edfcefb86d3214e2094d7d8a866d9d52e46762..a6feec25cf55d2f20f4601f76e4966e9
 +        screen.container.querySelector(`[data-sidebar-row="agent:local:${name}"]`)!.parentElement!,
 +      );
 +    await expect.element(screen.getByText("one", { exact: true })).toBeVisible();
++
++    // The conversation open in the side panel is marked along with the session it belongs to.
++    const panels = useRightPanelStore.getState();
++    stack.defer(() => useRightPanelStore.setState(panels, true));
++    const leadRef = scopeThreadRef(environmentId, lead.id);
++    const marked = () =>
++      [...screen.container.querySelectorAll("[data-sidebar-row^='agent:'][aria-current]")].map(
++        (el) => el.querySelector(".truncate")!.textContent,
++      );
++    expect(marked(), "nothing is open").toEqual([]);
++    await act(() => panels.openThread(leadRef, ThreadId.make("one")));
++    expect(marked()).toEqual(["one"]);
++    expect(
++      getComputedStyle(row("one").element().querySelector("[aria-current]")!).backgroundColor,
++    ).not.toBe(
++      getComputedStyle(row("two").element().querySelector("[data-sidebar-row]")!).backgroundColor,
++    );
++    await act(() => panels.openThread(leadRef, ThreadId.make("agent")));
++    expect(marked(), "follows the tab").toEqual(["agent"]);
++    await act(() => panels.close(leadRef));
++    expect(marked(), "a closed panel shows nothing").toEqual([]);
++
 +    expect(
 +      row("agent").getByRole("button", { name: "Settle thread", exact: true }).query(),
 +      "a subagent settles by itself",
@@ -26597,10 +26630,10 @@ index 0000000000000000000000000000000000000000..10b841578d62c7228ca0eab3c282e26c
 +});
 diff --git a/apps/web/src/components/sidebar/SidebarNestedSubagents.tsx b/apps/web/src/components/sidebar/SidebarNestedSubagents.tsx
 new file mode 100644
-index 0000000000000000000000000000000000000000..3b96b339da2b0a6d86188b418335468e8ad8c717
+index 0000000000000000000000000000000000000000..e140bc462149f55ed6c8aa501391f08594093fa3
 --- /dev/null
 +++ b/apps/web/src/components/sidebar/SidebarNestedSubagents.tsx
-@@ -0,0 +1,475 @@
+@@ -0,0 +1,498 @@
 +import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 +import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 +import {
@@ -26627,9 +26660,12 @@ index 0000000000000000000000000000000000000000..3b96b339da2b0a6d86188b418335468e
 +import { useState } from "react";
 +
 +import { useLocalStorage, writeLocalStorageValue } from "~/hooks/useLocalStorage";
++import { useThreadRouteTarget } from "~/hooks/useThreadRouteTarget";
 +import { resolveThreadOpenRoute } from "~/lib/sideChatPane";
 +import { cn } from "~/lib/utils";
++import { selectActiveRightPanelSurface, useRightPanelStore } from "~/rightPanelStore";
 +import { useChildThreadFamily } from "~/state/entities";
++import { useThreadPopout } from "~/threadPopoutStore";
 +import { buildThreadRouteParams } from "~/threadRoutes";
 +import { useUiStateStore } from "~/uiStateStore";
 +import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
@@ -26911,6 +26947,20 @@ index 0000000000000000000000000000000000000000..3b96b339da2b0a6d86188b418335468e
 +  );
 +}
 +
++/** Whether the thread is on screen: as the main chat, or in the tab open beside it. */
++function useIsThreadOnScreen(ref: ScopedThreadRef): boolean {
++  const route = useThreadRouteTarget();
++  const mainRef = route?.kind === "server" ? route.threadRef : null;
++  // A chat in its own window leaves no side conversation in this one.
++  const poppedOut = useThreadPopout(mainRef) !== undefined;
++  const besideMain = useRightPanelStore((state) => {
++    const surface = selectActiveRightPanelSurface(state.byThreadKey, mainRef);
++    return surface?.kind === "thread" && surface.threadId === ref.threadId;
++  });
++  if (mainRef?.environmentId !== ref.environmentId) return false;
++  return mainRef.threadId === ref.threadId || (besideMain && !poppedOut);
++}
++
 +function ChildRow({
 +  node: { shell, children },
 +  parentRow,
@@ -26928,6 +26978,7 @@ index 0000000000000000000000000000000000000000..3b96b339da2b0a6d86188b418335468e
 +  const ref = scopeThreadRef(shell.environmentId, shell.id);
 +  const key = scopedThreadKey(ref);
 +  const rowId = `agent:${key}`;
++  const onScreen = useIsThreadOnScreen(ref);
 +  const expanded = isOpen(key, children);
 +  const count = inSettled ? children.length : children.filter((child) => !child.settled).length;
 +  const sideChat = shell.lineage.sideChat === true;
@@ -26960,9 +27011,14 @@ index 0000000000000000000000000000000000000000..3b96b339da2b0a6d86188b418335468e
 +          type="button"
 +          data-sidebar-row={rowId}
 +          data-sidebar-parent={parentRow}
++          aria-current={onScreen ? "true" : undefined}
 +          className={cn(
-+            "flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md ps-4 pe-2.5 text-left outline-none hover:bg-sidebar-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
++            "flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md ps-4 pe-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
 +            sideChat ? "h-7" : "h-6",
++            // The same mark as the open session's row.
++            onScreen
++              ? "bg-sidebar-row-active text-sidebar-foreground not-focus-visible:light:ring-1 not-focus-visible:light:ring-inset not-focus-visible:light:ring-sidebar-border/70 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
++              : "hover:bg-sidebar-row-hover hover:text-foreground",
 +          )}
 +          onClick={() =>
 +            void navigate({
