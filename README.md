@@ -23,14 +23,14 @@ Each build is made for the T3 Code version above. After T3 Code updates, run:
 npx t3extensions update
 ```
 
-If there is no build for your version yet, go back to the normal T3 Code until there is one. Found something broken? [Open an issue](https://github.com/tzachbon/custom-frontends/issues).
+If there is no build for your version yet, go back to the normal T3 Code until there is one. Found something broken? [Open an issue](https://github.com/tzachbon/t3code-custom-frontends/issues).
 
 ## Voice Call
 
 ![A voice call from the first click to the finished change](previews/voice-call.gif)
 
 ```sh
-npx t3extensions install https://raw.githubusercontent.com/tzachbon/custom-frontends/main/t3/voice-call.json
+npx t3extensions install https://raw.githubusercontent.com/tzachbon/t3code-custom-frontends/main/t3/voice-call.json
 ```
 
 - Click the sound wave in the message box and start talking, in a new chat or an open one. The voice greets you first.
@@ -48,7 +48,7 @@ The character is adapted from [Particle Agent](https://21st.dev/@movin/component
 ![Side chats and nested subagents in the sidebar](previews/agent-map-1.webp)
 
 ```sh
-npx t3extensions install https://raw.githubusercontent.com/tzachbon/custom-frontends/main/t3/agent-map.json
+npx t3extensions install https://raw.githubusercontent.com/tzachbon/t3code-custom-frontends/main/t3/agent-map.json
 ```
 
 ### Side chats and subagents in the sidebar
