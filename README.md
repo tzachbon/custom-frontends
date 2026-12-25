@@ -7,7 +7,23 @@ These are two separate frontends, and T3 Code runs one at a time. Both are unoff
 
 Built from T3 Code 0.1.17.
 
-After installing one, open **View -> Use Custom Frontend...** in T3 Code and paste the folder the command prints.
+After installing one, open **View -> Use Custom Frontend...** in T3 Code and paste the folder the command prints. On Windows and Linux, tap **Alt** to show the menu.
+
+A custom frontend runs with your T3 Code permissions: it can read your chats and run commands. The full source of both is in [patches](patches), so you can read it first.
+
+### Go back to the normal T3 Code
+
+Choose **View -> Restore Bundled Frontend**. Your chats stay as they are. The menu works even if the custom page is blank.
+
+### When T3 Code updates
+
+Each build is made for the T3 Code version above. After T3 Code updates, run:
+
+```sh
+npx t3extensions update
+```
+
+If there is no build for your version yet, go back to the normal T3 Code until there is one. Found something broken? [Open an issue](https://github.com/tzachbon/custom-frontends/issues).
 
 ## Voice Call
 
