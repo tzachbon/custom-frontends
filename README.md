@@ -33,13 +33,13 @@ If there is no build for your version yet, go back to the normal T3 Code until t
 npx t3extensions install https://raw.githubusercontent.com/tzachbon/custom-frontends/main/t3/voice-call.json
 ```
 
-- Click the sound wave in the message box and start talking. The voice greets you first.
-- Ask what happened in the chat, or ask for work. Work goes to that chat's own agent, Codex or Claude, and the voice tells you when it's done.
+- Click the sound wave in the message box and start talking, in a new chat or an open one. The voice greets you first.
+- Ask what happened in the chat, or ask for work. The voice speaks as that chat's own agent, Codex or Claude, which does the work and tells you when it's done.
 - Drag the call anywhere in the chat. Double-click it to send it back. With the keyboard, focus the character and use the arrow keys.
 - Mute your microphone and the agent's voice separately. Captions stay on.
 - The call stays with the chat you started it in, even when you open another one.
 
-You need Node.js and a Codex CLI signed in with ChatGPT on the same PC. Your voice and the chat's recent messages go to OpenAI, even in Claude chats. It uses an experimental part of Codex, so a Codex update can break it. The voice can't approve actions or answer on-screen questions for you.
+You need Node.js and a Codex CLI signed in with ChatGPT on the same PC. The sound comes from OpenAI's voice model. Your voice, the chat's recent messages and its project, branch, plan and latest steps go to OpenAI, even in Claude chats. It uses an experimental part of Codex, so a Codex update can break it. The voice can't approve actions or answer on-screen questions for you.
 
 The character is adapted from [Particle Agent](https://21st.dev/@movin/components/particle-agent) by Ahmed Raza ([movin.design](https://movin.design), [@movindesign_](https://x.com/movindesign_)), MIT License.
 
