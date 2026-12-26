@@ -5,7 +5,7 @@
 
 These are two separate frontends, and T3 Code runs one at a time. Both are unofficial and based on the T3 Code source code. They are not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
 
-Built from T3 Code 0.1.17.
+Built from T3 Code 0.1.18. If you are still on 0.1.17, the same commands install the build for it.
 
 After installing one, open **View -> Use Custom Frontend...** in T3 Code and paste the folder the command prints. On Windows and Linux, tap **Alt** to show the menu.
 
@@ -17,7 +17,7 @@ Choose **View -> Restore Bundled Frontend**. Your chats stay as they are. The me
 
 ### When T3 Code updates
 
-Each build is made for the T3 Code version above. After T3 Code updates, run:
+Each build is made for one T3 Code version. After T3 Code updates, run:
 
 ```sh
 npx t3extensions update
@@ -73,10 +73,10 @@ The nested subagent list follows a design by [@nathanclark](https://x.com/nathan
 
 ## Build from source
 
-Each patch applies to the `v0.1.17` tag of [pingdotgg/t3code](https://github.com/pingdotgg/t3code).
+Each patch applies to the `v0.1.18` tag of [pingdotgg/t3code](https://github.com/pingdotgg/t3code). The patches for 0.1.17 are [here](https://github.com/tzachbon/t3code-custom-frontends/tree/23912c1/patches).
 
 ```sh
-git clone --depth 1 --branch v0.1.17 https://github.com/pingdotgg/t3code.git
+git clone --depth 1 --branch v0.1.18 https://github.com/pingdotgg/t3code.git
 cd t3code
 git apply ../patches/agent-map.patch # or voice-call.patch
 pnpm install --frozen-lockfile

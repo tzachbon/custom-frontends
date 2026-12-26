@@ -1,8 +1,8 @@
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index b44df176c..5fbcae19b 100644
+index c2dc3f3c3..9bce6c46b 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
-@@ -463,6 +463,8 @@ import { useAtomCommand } from "../state/use-atom-command";
+@@ -479,6 +479,8 @@ import { useAtomCommand } from "../state/use-atom-command";
  import { useOrchestrationCommand } from "../state/use-orchestration-command";
  import { useAtomQueryRunner } from "../state/use-atom-query-runner";
  import { observeResize } from "~/lib/observeResize";
@@ -11,13 +11,16 @@ index b44df176c..5fbcae19b 100644
  import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
  import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
  import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
-@@ -3713,6 +3715,37 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3753,6 +3755,40 @@ export default function ChatView(props: ChatViewProps) {
    };
    const onWorktreeSetupWorkLocallyStable = useStableCallback(onWorktreeSetupWorkLocally);
    const onComposerSendStable = useStableCallback(onSend);
 +  const startDraftByVoice = useStableCallback(async (prompt: string) => {
 +    const sendContext = composerRef.current?.getSendContext();
 +    if (!sendContext || !draftId) throw new Error("the message box is not ready");
++    // A typed first message is on its way, so this one would be dropped.
++    if (useComposerDraftStore.getState().getDraftSession(draftId)?.promotedTo)
++      throw new Error("the chat is still starting, ask again in a moment");
 +    await onSend(undefined, "auto", "foreground", undefined, {
 +      prompt,
 +      keepsDraft: true,
@@ -49,7 +52,7 @@ index b44df176c..5fbcae19b 100644
    const sendPreviewAnnotation = (
      annotation: PreviewAnnotationPayload,
      image: ComposerImageAttachment | null,
-@@ -4024,6 +4057,11 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4074,6 +4110,11 @@ export default function ChatView(props: ChatViewProps) {
      return embedded ? null : <NoActiveThreadState />;
    }
  
@@ -59,9 +62,9 @@ index b44df176c..5fbcae19b 100644
 +    !poppedOut &&
 +    canOperateThread;
    const rightPanelContent = activeThreadRef ? (
-     <RightPanelSurfaceContent
+     <ThreadRightPanelSurfaceContent
        surface={renderedRightPanelSurface}
-@@ -4384,6 +4422,14 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4441,6 +4482,14 @@ export default function ChatView(props: ChatViewProps) {
                    onScrollToEnd={() => scrollToEnd(true)}
                  />
                )}
@@ -76,7 +79,7 @@ index b44df176c..5fbcae19b 100644
              </div>
  
              <div
-@@ -4532,6 +4578,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4599,6 +4648,7 @@ export default function ChatView(props: ChatViewProps) {
                                  }
                                  isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
                                  scrollToEndShown={showScrollToBottom && !isThreadFindActive}
@@ -85,18 +88,18 @@ index b44df176c..5fbcae19b 100644
                                    isDraftHeroState || composerBannerItems.length === 0
                                      ? EMPTY_COMPOSER_BANNER_ITEMS
 diff --git a/apps/web/src/components/chat/ChatComposer.tsx b/apps/web/src/components/chat/ChatComposer.tsx
-index 48e856149..efd0d325f 100644
+index 4f2ecd008..674561652 100644
 --- a/apps/web/src/components/chat/ChatComposer.tsx
 +++ b/apps/web/src/components/chat/ChatComposer.tsx
-@@ -282,6 +282,7 @@ import {
-   type ComposerStopHandle,
- } from "./ComposerPrimaryActions";
+@@ -295,6 +295,7 @@ import {
  import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
+ import { FileLinkOpenerContext } from "../files/fileLinkOpener";
+ import { openFileLinkFromChat } from "../files/FilePreviewDialog";
 +import { VoiceButton } from "~/voiceChat/VoiceButton";
  import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
  import { resolveComposerMenuActiveItemId } from "./composerMenuHighlight";
  import { buildPullRequestReferenceContext } from "../pullRequest/pullRequestDetail.logic";
-@@ -526,6 +527,8 @@ export interface ChatComposerProps {
+@@ -554,6 +555,8 @@ export interface ChatComposerProps {
    bannerItems: readonly ComposerBannerStackItem[];
    /** The Scroll to end button is showing just above the composer, where the level pill floats. */
    scrollToEndShown?: boolean;
@@ -105,7 +108,7 @@ index 48e856149..efd0d325f 100644
    resumeCompactionTokens: number | null;
    keepFullHistory: boolean;
    onToggleKeepFullHistory: () => void;
-@@ -5347,6 +5350,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -5587,6 +5590,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                      keepFullHistory={props.keepFullHistory}
                      onToggleKeepFullHistory={props.onToggleKeepFullHistory}
                    >
@@ -118,10 +121,10 @@ index 48e856149..efd0d325f 100644
                      <VoiceInputSetup
                        environmentId={speechInput.transcriptionEnvironmentId}
 diff --git a/apps/web/src/components/chat/useComposerSend.ts b/apps/web/src/components/chat/useComposerSend.ts
-index 02450ff27..42beff21e 100644
+index 3c478d135..46041b3b1 100644
 --- a/apps/web/src/components/chat/useComposerSend.ts
 +++ b/apps/web/src/components/chat/useComposerSend.ts
-@@ -476,6 +476,8 @@ export function useComposerSend(input: ComposerSendInput) {
+@@ -486,6 +486,8 @@ export function useComposerSend(input: ComposerSendInput) {
      detachedOverride?: {
        readonly prompt: string;
        readonly sendContext: ReturnType<NonNullable<ComposerHandleRef["current"]>["getSendContext"]>;
@@ -130,7 +133,7 @@ index 02450ff27..42beff21e 100644
      },
    ) => {
      e?.preventDefault();
-@@ -633,7 +635,10 @@ export function useComposerSend(input: ComposerSendInput) {
+@@ -643,7 +645,10 @@ export function useComposerSend(input: ComposerSendInput) {
        );
        return;
      }
@@ -142,35 +145,29 @@ index 02450ff27..42beff21e 100644
      if (heldForImages) {
        if ((await heldForImages).status === "cancelled") return;
        const draftAfterHold = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
-@@ -1590,11 +1595,13 @@ export function useComposerSend(input: ComposerSendInput) {
-       : null;
-     // Keep new-thread flows from reusing this draft while attachments and worktree setup settle.
+@@ -1604,8 +1609,10 @@ export function useComposerSend(input: ComposerSendInput) {
      if (sentDraftThreadRef) markPromotedDraftThreadByRef(sentDraftThreadRef);
--    clearComposerDraftContent(composerDraftTarget, { keepSavedUntil: turnAttachmentsPromise });
--    // The prompt ref and cursor belong to the thread on screen, which may no longer be this one.
--    if (currentRouteThreadKeyRef.current === routeThreadKey) {
--      promptRef.current = "";
--      composerRef.current?.resetCursorState();
+     const wasFollowUpDraft = isFollowUpDraft(composerDraftTarget);
+     const messageSent = Promise.withResolvers<void>();
+-    clearComposerDraftContent(composerDraftTarget, { keepSavedUntil: messageSent.promise });
+-    writeToEditor("");
 +    if (!detachedOverride?.keepsDraft) {
-+      clearComposerDraftContent(composerDraftTarget, { keepSavedUntil: turnAttachmentsPromise });
-+      // The prompt ref and cursor belong to the thread on screen, which may no longer be this one.
-+      if (currentRouteThreadKeyRef.current === routeThreadKey) {
-+        promptRef.current = "";
-+        composerRef.current?.resetCursorState();
-+      }
-     }
++      clearComposerDraftContent(composerDraftTarget, { keepSavedUntil: messageSent.promise });
++      writeToEditor("");
++    }
  
      const title = deriveComposerSendTitle(sendSnapshot, m);
+     const threadCreateModelSelection = createModelSelection(
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 34964e2ec..08b85205b 100644
+index 7ad901c91..6ee359d3b 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -23842,5 +23842,21 @@
-   "db7510b9fd01d062": "Überschreibungen",
-   "4b0d04596075e4c8": "Jedes Repository verwendet das Standardkonto. Füge eine Überschreibung hinzu, um für einen Besitzer oder ein Repository eine andere Anmeldung zu verwenden.",
-   "1c62629150f90c20": "Alle Repositorys dieses Besitzers",
--  "d474542c17ada902": "Überschreibung hinzufügen"
-+  "d474542c17ada902": "Überschreibung hinzufügen",
+@@ -13393,5 +13393,21 @@
+   "bb1270b2126e33f3": ["Auf ", ["count"], " Umgebungen"],
+   "7411bdeb7cecff5d": ["Alle anderen Clients auf ", ["environment"], " abmelden?"],
+   "a3ba97233cdeb61c": ["Alle anderen Clients auf ", ["count"], " Umgebungen abmelden?"],
+-  "5effc6199cade99e": ["Verknüpfungen von anderen Rechnern funktionieren dann nicht mehr: ", ["machines"], "."]
++  "5effc6199cade99e": ["Verknüpfungen von anderen Rechnern funktionieren dann nicht mehr: ", ["machines"], "."],
 +  "ef84de1d6d09d9da": "Stummgeschaltet",
 +  "cc542f625db37f50": "Anruf beenden",
 +  "edd5c71b41681e66": "Mit diesem Chat sprechen",
@@ -189,15 +186,15 @@ index 34964e2ec..08b85205b 100644
 +  "4ab4c43cce10210b": "Anruf mit den Pfeiltasten verschieben"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index a89059b1c..85c52a358 100644
+index d25251dd9..0188118ee 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -23463,5 +23463,21 @@
-   "db7510b9fd01d062": "Overrides",
-   "4b0d04596075e4c8": "Every repository uses the default account. Add an override to use another login for one owner or repository.",
-   "1c62629150f90c20": "All of this owner's repositories",
--  "d474542c17ada902": "Add override"
-+  "d474542c17ada902": "Add override",
+@@ -12605,5 +12605,21 @@
+   "bb1270b2126e33f3": ["On ", ["count"], " environments"],
+   "7411bdeb7cecff5d": ["Sign out all other clients on ", ["environment"], "?"],
+   "a3ba97233cdeb61c": ["Sign out all other clients on ", ["count"], " environments?"],
+-  "5effc6199cade99e": ["Links from other machines stop working: ", ["machines"], "."]
++  "5effc6199cade99e": ["Links from other machines stop working: ", ["machines"], "."],
 +  "ef84de1d6d09d9da": "Muted",
 +  "cc542f625db37f50": "End call",
 +  "edd5c71b41681e66": "Talk to this chat",
@@ -216,15 +213,15 @@ index a89059b1c..85c52a358 100644
 +  "4ab4c43cce10210b": "Move the call with the arrow keys"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index f922f792d..6d9b4177e 100644
+index 7ba408841..b95903d12 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -23771,5 +23771,21 @@
-   "db7510b9fd01d062": "Anulaciones",
-   "4b0d04596075e4c8": "Todos los repositorios usan la cuenta predeterminada. Añade una anulación para usar otro inicio de sesión en un propietario o repositorio.",
-   "1c62629150f90c20": "Todos los repositorios de este propietario",
--  "d474542c17ada902": "Añadir anulación"
-+  "d474542c17ada902": "Añadir anulación",
+@@ -13139,5 +13139,21 @@
+   "bb1270b2126e33f3": ["En ", ["count"], " entornos"],
+   "7411bdeb7cecff5d": ["¿Cerrar la sesión de los demás clientes en ", ["environment"], "?"],
+   "a3ba97233cdeb61c": ["¿Cerrar la sesión de los demás clientes en ", ["count"], " entornos?"],
+-  "5effc6199cade99e": ["Los vínculos de otros equipos dejan de funcionar: ", ["machines"], "."]
++  "5effc6199cade99e": ["Los vínculos de otros equipos dejan de funcionar: ", ["machines"], "."],
 +  "ef84de1d6d09d9da": "Silenciado",
 +  "cc542f625db37f50": "Finalizar llamada",
 +  "edd5c71b41681e66": "Hablar con este chat",
@@ -243,15 +240,15 @@ index f922f792d..6d9b4177e 100644
 +  "4ab4c43cce10210b": "Mover la llamada con las teclas de flecha"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index c5b41e432..3654bc229 100644
+index 5f2136e8c..29cf2abd7 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -23879,5 +23879,21 @@
-   "db7510b9fd01d062": "Remplacements",
-   "4b0d04596075e4c8": "Chaque dépôt utilise le compte par défaut. Ajoutez un remplacement pour utiliser un autre identifiant pour un propriétaire ou un dépôt.",
-   "1c62629150f90c20": "Tous les dépôts de ce propriétaire",
--  "d474542c17ada902": "Ajouter un remplacement"
-+  "d474542c17ada902": "Ajouter un remplacement",
+@@ -13198,5 +13198,21 @@
+   "bb1270b2126e33f3": ["Sur ", ["count"], " environnements"],
+   "7411bdeb7cecff5d": ["Déconnecter tous les autres clients sur ", ["environment"], " ?"],
+   "a3ba97233cdeb61c": ["Déconnecter tous les autres clients sur ", ["count"], " environnements ?"],
+-  "5effc6199cade99e": ["Les liens d’autres machines cessent de fonctionner : ", ["machines"], "."]
++  "5effc6199cade99e": ["Les liens d’autres machines cessent de fonctionner : ", ["machines"], "."],
 +  "ef84de1d6d09d9da": "Micro coupé",
 +  "cc542f625db37f50": "Terminer l’appel",
 +  "edd5c71b41681e66": "Parler à ce chat",
@@ -270,15 +267,15 @@ index c5b41e432..3654bc229 100644
 +  "4ab4c43cce10210b": "Déplacer l’appel avec les touches fléchées"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index d9cad9478..6613642d2 100644
+index 47ddfa97c..61f73104f 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -22697,5 +22697,21 @@
-   "db7510b9fd01d062": "上書き",
-   "4b0d04596075e4c8": "すべてのリポジトリでデフォルトのアカウントを使用します。オーナーやリポジトリごとに別のログインを使うには、上書きを追加してください。",
-   "1c62629150f90c20": "このオーナーのすべてのリポジトリ",
--  "d474542c17ada902": "上書きを追加"
-+  "d474542c17ada902": "上書きを追加",
+@@ -13221,5 +13221,21 @@
+   "bb1270b2126e33f3": [["count"], " 個の環境"],
+   "7411bdeb7cecff5d": [["environment"], " の他のクライアントをすべてサインアウトしますか？"],
+   "a3ba97233cdeb61c": [["count"], " 個の環境で他のクライアントをすべてサインアウトしますか？"],
+-  "5effc6199cade99e": ["他のマシンからのリンクは使えなくなります：", ["machines"], "。"]
++  "5effc6199cade99e": ["他のマシンからのリンクは使えなくなります：", ["machines"], "。"],
 +  "ef84de1d6d09d9da": "ミュート中",
 +  "cc542f625db37f50": "通話を終了",
 +  "edd5c71b41681e66": "このチャットと話す",
@@ -297,15 +294,15 @@ index d9cad9478..6613642d2 100644
 +  "4ab4c43cce10210b": "矢印キーで通話を移動"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index e262f8882..ff1c2453b 100644
+index 99f709458..331627026 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -22516,5 +22516,21 @@
-   "db7510b9fd01d062": "재정의",
-   "4b0d04596075e4c8": "모든 저장소가 기본 계정을 사용합니다. 소유자나 저장소별로 다른 로그인을 사용하려면 재정의를 추가하세요.",
-   "1c62629150f90c20": "이 소유자의 모든 저장소",
--  "d474542c17ada902": "재정의 추가"
-+  "d474542c17ada902": "재정의 추가",
+@@ -12379,5 +12379,21 @@
+   "bb1270b2126e33f3": ["환경 ", ["count"], "개에서"],
+   "7411bdeb7cecff5d": [["environment"], "에서 다른 클라이언트를 모두 로그아웃할까요?"],
+   "a3ba97233cdeb61c": ["환경 ", ["count"], "개에서 다른 클라이언트를 모두 로그아웃할까요?"],
+-  "5effc6199cade99e": ["다른 컴퓨터에서의 연결이 작동하지 않게 됩니다: ", ["machines"], "."]
++  "5effc6199cade99e": ["다른 컴퓨터에서의 연결이 작동하지 않게 됩니다: ", ["machines"], "."],
 +  "ef84de1d6d09d9da": "음소거됨",
 +  "cc542f625db37f50": "통화 종료",
 +  "edd5c71b41681e66": "이 채팅과 대화하기",
@@ -324,15 +321,15 @@ index e262f8882..ff1c2453b 100644
 +  "4ab4c43cce10210b": "화살표 키로 통화 창 이동"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index b73e59f55..aebd83382 100644
+index 80931a668..a5c6f2b20 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -25474,5 +25474,21 @@
-   "db7510b9fd01d062": "Nadpisania",
-   "4b0d04596075e4c8": "Każde repozytorium używa konta domyślnego. Dodaj nadpisanie, aby użyć innego loginu dla właściciela lub repozytorium.",
-   "1c62629150f90c20": "Wszystkie repozytoria tego właściciela",
--  "d474542c17ada902": "Dodaj nadpisanie"
-+  "d474542c17ada902": "Dodaj nadpisanie",
+@@ -13953,5 +13953,21 @@
+   "bb1270b2126e33f3": ["W środowiskach: ", ["count"]],
+   "7411bdeb7cecff5d": ["Wylogować wszystkich pozostałych klientów na ", ["environment"], "?"],
+   "a3ba97233cdeb61c": ["Wylogować wszystkich pozostałych klientów w środowiskach (", ["count"], ")?"],
+-  "5effc6199cade99e": ["Połączenia z innych komputerów przestaną działać: ", ["machines"], "."]
++  "5effc6199cade99e": ["Połączenia z innych komputerów przestaną działać: ", ["machines"], "."],
 +  "ef84de1d6d09d9da": "Wyciszono",
 +  "cc542f625db37f50": "Zakończ rozmowę",
 +  "edd5c71b41681e66": "Porozmawiaj z tym czatem",
@@ -351,15 +348,15 @@ index b73e59f55..aebd83382 100644
 +  "4ab4c43cce10210b": "Przesuń rozmowę klawiszami strzałek"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 8efbd6f1f..372bb5022 100644
+index 5e9a7fe2a..bb40dd46d 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -23780,5 +23780,21 @@
-   "db7510b9fd01d062": "Substituições",
-   "4b0d04596075e4c8": "Todos os repositórios usam a conta padrão. Adicione uma substituição para usar outro login em um proprietário ou repositório.",
-   "1c62629150f90c20": "Todos os repositórios deste proprietário",
--  "d474542c17ada902": "Adicionar substituição"
-+  "d474542c17ada902": "Adicionar substituição",
+@@ -13099,5 +13099,21 @@
+   "bb1270b2126e33f3": ["Em ", ["count"], " ambientes"],
+   "7411bdeb7cecff5d": ["Desconectar todos os outros clientes em ", ["environment"], "?"],
+   "a3ba97233cdeb61c": ["Desconectar todos os outros clientes em ", ["count"], " ambientes?"],
+-  "5effc6199cade99e": ["Os vínculos de outras máquinas param de funcionar: ", ["machines"], "."]
++  "5effc6199cade99e": ["Os vínculos de outras máquinas param de funcionar: ", ["machines"], "."],
 +  "ef84de1d6d09d9da": "Silenciado",
 +  "cc542f625db37f50": "Encerrar chamada",
 +  "edd5c71b41681e66": "Falar com este chat",
@@ -378,15 +375,15 @@ index 8efbd6f1f..372bb5022 100644
 +  "4ab4c43cce10210b": "Mover a chamada com as teclas de seta"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 6e23e9bbe..e3a358fcb 100644
+index ead24dd3e..08c10c6cd 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -25314,5 +25314,21 @@
-   "db7510b9fd01d062": "Переопределения",
-   "4b0d04596075e4c8": "Все репозитории используют аккаунт по умолчанию. Добавьте переопределение, чтобы использовать другой вход для владельца или репозитория.",
-   "1c62629150f90c20": "Все репозитории этого владельца",
--  "d474542c17ada902": "Добавить переопределение"
-+  "d474542c17ada902": "Добавить переопределение",
+@@ -13883,5 +13883,21 @@
+   "bb1270b2126e33f3": ["В средах: ", ["count"]],
+   "7411bdeb7cecff5d": ["Выйти на всех остальных клиентах в ", ["environment"], "?"],
+   "a3ba97233cdeb61c": ["Выйти на всех остальных клиентах в средах (", ["count"], ")?"],
+-  "5effc6199cade99e": ["Связи с других компьютеров перестанут работать: ", ["machines"], "."]
++  "5effc6199cade99e": ["Связи с других компьютеров перестанут работать: ", ["machines"], "."],
 +  "ef84de1d6d09d9da": "Микрофон выключен",
 +  "cc542f625db37f50": "Завершить звонок",
 +  "edd5c71b41681e66": "Поговорить с этим чатом",
@@ -405,15 +402,15 @@ index 6e23e9bbe..e3a358fcb 100644
 +  "4ab4c43cce10210b": "Переместить звонок клавишами со стрелками"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 1262cce2a..8eb0108f7 100644
+index 567a6dec5..bd2c14d88 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -23604,5 +23604,21 @@
-   "db7510b9fd01d062": "Åsidosättningar",
-   "4b0d04596075e4c8": "Alla repon använder standardkontot. Lägg till en åsidosättning för att använda en annan inloggning för en ägare eller ett repo.",
-   "1c62629150f90c20": "Alla repon som ägaren har",
--  "d474542c17ada902": "Lägg till åsidosättning"
-+  "d474542c17ada902": "Lägg till åsidosättning",
+@@ -12879,5 +12879,21 @@
+   "bb1270b2126e33f3": ["På ", ["count"], " miljöer"],
+   "7411bdeb7cecff5d": ["Logga ut alla andra klienter på ", ["environment"], "?"],
+   "a3ba97233cdeb61c": ["Logga ut alla andra klienter på ", ["count"], " miljöer?"],
+-  "5effc6199cade99e": ["Länkar från andra datorer slutar fungera: ", ["machines"], "."]
++  "5effc6199cade99e": ["Länkar från andra datorer slutar fungera: ", ["machines"], "."],
 +  "ef84de1d6d09d9da": "Tystad",
 +  "cc542f625db37f50": "Avsluta samtal",
 +  "edd5c71b41681e66": "Prata med den här chatten",
@@ -432,15 +429,15 @@ index 1262cce2a..8eb0108f7 100644
 +  "4ab4c43cce10210b": "Flytta samtalet med piltangenterna"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 0894dbe5e..e33c9c18c 100644
+index 49e2ffd2b..fe3edc32a 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -22128,5 +22128,21 @@
-   "db7510b9fd01d062": "覆盖",
-   "4b0d04596075e4c8": "所有仓库都使用默认账户。添加覆盖即可为某个所有者或仓库使用其他登录账户。",
-   "1c62629150f90c20": "此所有者的所有仓库",
--  "d474542c17ada902": "添加覆盖"
-+  "d474542c17ada902": "添加覆盖",
+@@ -12166,5 +12166,21 @@
+   "bb1270b2126e33f3": ["在 ", ["count"], " 个环境上"],
+   "7411bdeb7cecff5d": ["退出 ", ["environment"], " 上的其他所有客户端？"],
+   "a3ba97233cdeb61c": ["退出 ", ["count"], " 个环境上的其他所有客户端？"],
+-  "5effc6199cade99e": ["来自其他机器的关联将失效：", ["machines"], "。"]
++  "5effc6199cade99e": ["来自其他机器的关联将失效：", ["machines"], "。"],
 +  "ef84de1d6d09d9da": "已静音",
 +  "cc542f625db37f50": "结束通话",
 +  "edd5c71b41681e66": "与此聊天通话",
@@ -459,17 +456,19 @@ index 0894dbe5e..e33c9c18c 100644
 +  "4ab4c43cce10210b": "使用方向键移动通话窗口"
  }
 diff --git a/apps/web/src/routes/__root.tsx b/apps/web/src/routes/__root.tsx
-index c1e51217d..4f80c11ea 100644
+index ba416ab79..c112412b3 100644
 --- a/apps/web/src/routes/__root.tsx
 +++ b/apps/web/src/routes/__root.tsx
-@@ -1,4 +1,5 @@
+@@ -1,6 +1,7 @@
  import { useBroadcastMode } from "~/hooks/useBroadcastMode";
+ import { reportClientError } from "~/lib/clientErrorReporting";
+ import type { ServerLifecycleWelcomePayload } from "@t3tools/contracts/server";
 +import { VoiceAwayHost } from "../voiceChat/VoiceDock";
- import { type ServerLifecycleWelcomePayload } from "@t3tools/contracts";
  import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
  import {
-@@ -222,6 +223,7 @@ function RootRouteBranch() {
-       <ConnectDeviceApprovalCoordinator />
+   Outlet,
+@@ -226,6 +227,7 @@ function RootRouteBranch() {
+       {isElectron ? <DesktopHostRequestNotice /> : null}
        <AddProjectToMachineDialogHost />
        <UseInAnotherAppDialogHost />
 +      <VoiceAwayHost />
@@ -610,12 +609,12 @@ index 000000000..8538b3966
 +}
 diff --git a/apps/web/src/voiceChat/VoiceDock.tsx b/apps/web/src/voiceChat/VoiceDock.tsx
 new file mode 100644
-index 000000000..4fa0e9bce
+index 000000000..01536fb51
 --- /dev/null
 +++ b/apps/web/src/voiceChat/VoiceDock.tsx
 @@ -0,0 +1,363 @@
 +import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-+import type { ScopedThreadRef } from "@t3tools/contracts";
++import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 +import { useNavigate } from "@tanstack/react-router";
 +import { T, useGT, Var } from "gt-react";
 +import {
@@ -2768,10 +2767,10 @@ index 000000000..024c06b16
 +});
 diff --git a/apps/web/src/voiceChat/voiceSession.ts b/apps/web/src/voiceChat/voiceSession.ts
 new file mode 100644
-index 000000000..64f3a94d1
+index 000000000..380dde2c9
 --- /dev/null
 +++ b/apps/web/src/voiceChat/voiceSession.ts
-@@ -0,0 +1,525 @@
+@@ -0,0 +1,524 @@
 +/**
 + * The app's one live voice call and what connects it to T3: the relay started in a hidden
 + * terminal, and the chat it talks about.
@@ -2783,17 +2782,15 @@ index 000000000..64f3a94d1
 +  type AtomCommand,
 +} from "@t3tools/client-runtime/state/runtime";
 +import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
++import { AuthTerminalOperateScope } from "@t3tools/contracts/auth";
++import { type EnvironmentId, type ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
++import type { ScopedThreadRef } from "@t3tools/contracts/environment";
++import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 +import {
-+  AuthTerminalOperateScope,
-+  type EnvironmentId,
 +  isOrchestrationV2WorkActive,
-+  type ModelSelection,
 +  type OrchestrationV2ThreadProjection,
-+  type ProjectId,
-+  type ProviderInstanceId,
-+  type ScopedThreadRef,
-+  ThreadId,
-+} from "@t3tools/contracts";
++} from "@t3tools/contracts/orchestrationV2";
++import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 +import {
 +  scopedThreadKey,
 +  scopeProjectRef,
@@ -2801,7 +2798,8 @@ index 000000000..64f3a94d1
 +} from "@t3tools/client-runtime/environment";
 +import { useAtomValue } from "@effect/atom-react";
 +import * as Option from "effect/Option";
-+import { AsyncResult, Atom } from "effect/reactivity";
++import * as AsyncResult from "effect/reactivity/AsyncResult";
++import * as Atom from "effect/reactivity/Atom";
 +import { create } from "zustand";
 +
 +import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
@@ -3306,7 +3304,7 @@ index 000000000..ee1ae3c82
 +/** Half-heights of the voice icon's sound wave, left to right. */
 +export const WAVE_BARS = [0.34, 0.72, 1, 0.56, 0.28];
 diff --git a/third-party-licenses.config.json b/third-party-licenses.config.json
-index 449c80ac4..9b272ab9d 100644
+index 4a6b3f9a2..79f67b0e9 100644
 --- a/third-party-licenses.config.json
 +++ b/third-party-licenses.config.json
 @@ -1,5 +1,17 @@

@@ -1,5 +1,5 @@
 diff --git a/apps/web/index.html b/apps/web/index.html
-index 2326e0f1f3aa790d1e4d3a57e543451312a82a76..080ffcbfb0b2633657b50d972b107a58f802ff1f 100644
+index 1a4a0e5f7..009e91a48 100644
 --- a/apps/web/index.html
 +++ b/apps/web/index.html
 @@ -735,13 +735,13 @@
@@ -25743,7 +25743,7 @@ zxc#m@@X(dt|CSej{?p&F{J`b<u5MNuSZQFTfsc^}{tx8(L|w{San=9;002ovPDHLk
 FV1m-Is{a50
 
 diff --git a/apps/web/public/manifest.webmanifest b/apps/web/public/manifest.webmanifest
-index 26d1c2e0d38a0557683973879497501223f522cd..a9f88bb379accef4a3cc335f9bc39a6c068494a5 100644
+index 26d1c2e0d..a9f88bb37 100644
 --- a/apps/web/public/manifest.webmanifest
 +++ b/apps/web/public/manifest.webmanifest
 @@ -1,7 +1,7 @@
@@ -25758,7 +25758,7 @@ index 26d1c2e0d38a0557683973879497501223f522cd..a9f88bb379accef4a3cc335f9bc39a6c
    "display": "standalone",
 diff --git a/apps/web/public/t3code-LICENSE.txt b/apps/web/public/t3code-LICENSE.txt
 new file mode 100644
-index 0000000000000000000000000000000000000000..55ee675bb1de9e580b69f3dd68684df2a4dffba7
+index 000000000..55ee675bb
 --- /dev/null
 +++ b/apps/web/public/t3code-LICENSE.txt
 @@ -0,0 +1,21 @@
@@ -25784,7 +25784,7 @@ index 0000000000000000000000000000000000000000..55ee675bb1de9e580b69f3dd68684df2
 +OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 +SOFTWARE.
 diff --git a/apps/web/src/branding.ts b/apps/web/src/branding.ts
-index bf5b76f0dd1b7a4dd698ea943eaa0cc0520c2b82..8c680429543169b3363a43477eb7bbbcb2f4dfca 100644
+index 2857c743a..c7b4883a0 100644
 --- a/apps/web/src/branding.ts
 +++ b/apps/web/src/branding.ts
 @@ -19,7 +19,7 @@ const hostedAppChannel = import.meta.env.VITE_HOSTED_APP_CHANNEL?.trim().toLower
@@ -25797,10 +25797,10 @@ index bf5b76f0dd1b7a4dd698ea943eaa0cc0520c2b82..8c680429543169b3363a43477eb7bbbc
    injectedDesktopAppBranding?.stageLabel ??
    resolveWebAppStageLabel({
 diff --git a/apps/web/src/closedViewStore.ts b/apps/web/src/closedViewStore.ts
-index a71e597a1100ab4056e7a1d88c3ebd6b4592d7cd..9b4e3f06b502c6fdc0c1999e4522e509f3ef0296 100644
+index a27a0ea46..5e548ed4c 100644
 --- a/apps/web/src/closedViewStore.ts
 +++ b/apps/web/src/closedViewStore.ts
-@@ -66,6 +66,7 @@ const isClosedViewEntry = (entry: unknown): entry is ClosedViewEntry => {
+@@ -64,6 +64,7 @@ const isClosedViewEntry = (entry: unknown): entry is ClosedViewEntry => {
      case "files":
      case "pull-requests":
      case "subagents":
@@ -25809,17 +25809,30 @@ index a71e597a1100ab4056e7a1d88c3ebd6b4592d7cd..9b4e3f06b502c6fdc0c1999e4522e509
      case "preview":
        return surface.resourceId === null || typeof surface.resourceId === "string";
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index b44df176c378da215ca30776f312583f0f82fe0f..eb280aac8a9cd8a85e2d273fb5605d8f825cdafe 100644
+index c2dc3f3c3..109a2f6e3 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
-@@ -1213,10 +1213,13 @@ export default function ChatView(props: ChatViewProps) {
-         title: `${workflowRun.workflow} · ${workflowRun.step}`,
-         relation: { label: gt`Step of the workflow run`, actionLabel: gt`Open run` },
-         open: (): void => {
--          void navigate({
--            to: "/workflows",
--            search: { env: workflowRun.environmentId, run: workflowRun.runId },
--          });
+@@ -194,6 +194,7 @@ import {
+ } from "react";
+ import { BackgroundThreadContext } from "./chat/backgroundThread";
+ import { useLocation, useNavigate } from "@tanstack/react-router";
++import { buildThreadRouteParams } from "../threadRoutes";
+ import {
+   assistantCitationFromLocation,
+   selectAssistantCitationHref,
+@@ -3007,13 +3008,21 @@ export default function ChatView(props: ChatViewProps) {
+   const originLink = (() => {
+     if (origin === null) return null;
+     if (origin.kind === "workflow") {
+-      const { environmentId: env, runId: run, workflow, step } = origin.run;
++      const { workflow, step } = origin.run;
+       const title = `${workflow} · ${step}`;
+       return {
+         kind: origin.kind,
+         title,
+         description: gt`Open workflow run: ${{ title }}`,
+-        open: (): void => void navigate({ to: "/workflows", search: { env, run } }),
++        open: (): void => {
 +          useRightPanelStore.getState().open(routeThreadRef, "workflows");
 +          if (embedded) {
 +            void navigate({
@@ -25827,11 +25840,12 @@ index b44df176c378da215ca30776f312583f0f82fe0f..eb280aac8a9cd8a85e2d273fb5605d8f
 +              params: buildThreadRouteParams(routeThreadRef),
 +            });
 +          }
-         },
++        },
        };
      }
+     const { ref } = origin;
 diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
-index f673e1e077b0135ac89eaf9f98eb233de69aa249..c72f8c77b453320ff8214ba74a9b95ade43f39a9 100644
+index 176267c23..ba93d65dc 100644
 --- a/apps/web/src/components/CommandPalette.tsx
 +++ b/apps/web/src/components/CommandPalette.tsx
 @@ -81,6 +81,7 @@ import {
@@ -25842,7 +25856,7 @@ index f673e1e077b0135ac89eaf9f98eb233de69aa249..c72f8c77b453320ff8214ba74a9b95ad
    PinIcon,
    PinOffIcon,
    PlugIcon,
-@@ -1866,6 +1867,16 @@ function OpenCommandPaletteDialog(props: {
+@@ -1880,6 +1881,16 @@ function OpenCommandPaletteDialog(props: {
          useRightPanelStore.getState().open(threadRef, "subagents");
        },
      });
@@ -25859,7 +25873,7 @@ index f673e1e077b0135ac89eaf9f98eb233de69aa249..c72f8c77b453320ff8214ba74a9b95ad
    }
  
    if (activeThread !== null && canShareActiveThreadWithGuest) {
-@@ -2104,6 +2115,17 @@ function OpenCommandPaletteDialog(props: {
+@@ -2116,6 +2127,17 @@ function OpenCommandPaletteDialog(props: {
      },
    });
  
@@ -25878,10 +25892,10 @@ index f673e1e077b0135ac89eaf9f98eb233de69aa249..c72f8c77b453320ff8214ba74a9b95ad
      actionItems.push({
        kind: "action",
 diff --git a/apps/web/src/components/RightPanelTabs.tsx b/apps/web/src/components/RightPanelTabs.tsx
-index a30422e3e2d159292f5b7f47c00ff269129db886..b1acc09829f762d8b134dd53449f46fd6f25b4bc 100644
+index 0933370c4..0582349f9 100644
 --- a/apps/web/src/components/RightPanelTabs.tsx
 +++ b/apps/web/src/components/RightPanelTabs.tsx
-@@ -58,6 +58,7 @@ import {
+@@ -54,6 +54,7 @@ import {
    TerminalSquare,
    Volume2Icon,
    VolumeOffIcon,
@@ -25889,7 +25903,7 @@ index a30422e3e2d159292f5b7f47c00ff269129db886..b1acc09829f762d8b134dd53449f46fd
    WorkflowIcon,
  } from "lucide-react";
  import {
-@@ -683,6 +684,8 @@ function surfaceTitle(
+@@ -680,6 +681,8 @@ function surfaceTitle(
        return resolve(msg("Linked items"));
      case "subagents":
        return resolve(msg("Subagents"));
@@ -25898,7 +25912,7 @@ index a30422e3e2d159292f5b7f47c00ff269129db886..b1acc09829f762d8b134dd53449f46fd
      case "issue":
        // A git host numbers its issues; a tracker with keys of its own, such as Linear, names them.
        return /^\d+$/.test(surface.key) ? `#${surface.key}` : surface.key;
-@@ -806,6 +809,8 @@ function SurfaceIcon({
+@@ -803,6 +806,8 @@ function SurfaceIcon({
        return <SideChatTabIcon environmentId={environmentId} threadId={surface.threadId} />;
      case "linked-thread":
        return <MessagesSquare className="size-3 shrink-0" />;
@@ -25908,41 +25922,40 @@ index a30422e3e2d159292f5b7f47c00ff269129db886..b1acc09829f762d8b134dd53449f46fd
        return <WorkflowIcon className="size-3 shrink-0" />;
      case "device":
 diff --git a/apps/web/src/components/Sidebar.browser.test.tsx b/apps/web/src/components/Sidebar.browser.test.tsx
-index 69edfcefb86d3214e2094d7d8a866d9d52e46762..ef448e60f4ecef0173031384e6d463c5cd34f346 100644
+index 32047c880..849c5f089 100644
 --- a/apps/web/src/components/Sidebar.browser.test.tsx
 +++ b/apps/web/src/components/Sidebar.browser.test.tsx
 @@ -13,6 +13,7 @@ import {
-   scopeThreadRef,
  } from "@t3tools/client-runtime/environment";
  import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
+ import { sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
 +import { useRightPanelStore } from "../rightPanelStore";
  import * as shelfHooks from "../state/olderSettledShelf";
  import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
- import {
-@@ -28,7 +29,7 @@ import {
- } from "@t3tools/contracts";
+ import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+@@ -24,6 +25,7 @@ import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
  import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
  import { isMacPlatform } from "@t3tools/shared/keybindings";
--import { AsyncResult } from "effect/reactivity";
-+import { AsyncResult, Atom } from "effect/reactivity";
+ import * as AsyncResult from "effect/reactivity/AsyncResult";
++import * as Atom from "effect/reactivity/Atom";
  import { describe, expect, it, vi } from "vite-plus/test";
  import { page, userEvent } from "vite-plus/test/browser";
  import { useState } from "react";
-@@ -45,11 +46,13 @@ import { I18nProvider } from "../i18n/I18nProvider";
+@@ -40,11 +42,13 @@ import { I18nProvider } from "../i18n/I18nProvider";
  import {
    readEnvironmentServerConfigLoaded,
    readThreadShell,
 +  useChildThreadFamily,
    useProjects,
    useQuietThreadShells,
-   useServerConfigs,
+   useServerConfigEnvironmentIds,
  } from "../state/entities";
  import { projectFaviconUrlAtom } from "../state/assets";
 +import { environmentThreadShells } from "../state/threads";
  import { useEnvironmentIdentities } from "../state/environments";
  import { useOrchestrationCommand } from "../state/use-orchestration-command";
  import { useThreadRunningTerminalIds } from "../state/terminalSessions";
-@@ -1583,3 +1586,353 @@ describe("sidebar thread project name", () => {
+@@ -1804,3 +1808,335 @@ describe("sidebar thread project name", () => {
        .toBeInTheDocument();
    });
  });
@@ -25991,16 +26004,7 @@ index 69edfcefb86d3214e2094d7d8a866d9d52e46762..ef448e60f4ecef0173031384e6d463c5
 +        ...extra,
 +      });
 +    vi.mocked(useProjects).mockReturnValue([proj]);
-+    vi.mocked(useServerConfigs).mockReturnValue(
-+      new Map([
-+        [
-+          environmentId,
-+          {
-+            environment: { capabilities: { threadSettlement: true, threadSnooze: true } },
-+          } as unknown as EnvironmentServerConfig,
-+        ],
-+      ]),
-+    );
++    vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(new Set([environmentId]));
 +    vi.mocked(useQuietThreadShells).mockReturnValue([
 +      thread("lead", "Group one", { runningSubagentCount: 6 }),
 +      thread("other", "Group two", { runningSubagentCount: 0 }),
@@ -26192,16 +26196,7 @@ index 69edfcefb86d3214e2094d7d8a866d9d52e46762..ef448e60f4ecef0173031384e6d463c5
 +    const run = vi.fn().mockResolvedValue(AsyncResult.success(undefined));
 +    vi.mocked(useProjects).mockReturnValue([proj]);
 +    vi.mocked(useQuietThreadShells).mockReturnValue([lead]);
-+    vi.mocked(useServerConfigs).mockReturnValue(
-+      new Map([
-+        [
-+          environmentId,
-+          {
-+            environment: { capabilities: { threadSettlement: true } },
-+          } as unknown as EnvironmentServerConfig,
-+        ],
-+      ]),
-+    );
++    vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(new Set([environmentId]));
 +    vi.mocked(readEnvironmentServerConfigLoaded).mockReturnValue(true);
 +    vi.mocked(useOrchestrationCommand).mockReturnValue(run);
 +    vi.mocked(useThreadRouteTarget).mockReturnValue({
@@ -26221,7 +26216,7 @@ index 69edfcefb86d3214e2094d7d8a866d9d52e46762..ef448e60f4ecef0173031384e6d463c5
 +    stack.defer(() => {
 +      threadsAtom.mockRestore();
 +      shellAtom.mockRestore();
-+      vi.mocked(useServerConfigs).mockReset();
++      vi.mocked(useServerConfigEnvironmentIds).mockReset();
 +      vi.mocked(readEnvironmentServerConfigLoaded).mockReset();
 +      vi.mocked(useOrchestrationCommand).mockReset();
 +      vi.mocked(useChildThreadFamily).mockReset();
@@ -26297,10 +26292,10 @@ index 69edfcefb86d3214e2094d7d8a866d9d52e46762..ef448e60f4ecef0173031384e6d463c5
 +  });
 +});
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..fb6708eaf05ba9abf7369c330bdd065e073c6651 100644
+index 51e109708..cbe663b02 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
-@@ -156,6 +156,7 @@ import {
+@@ -161,6 +161,7 @@ import {
    usePrimaryEnvironmentId,
  } from "../state/environments";
  import {
@@ -26308,7 +26303,7 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..fb6708eaf05ba9abf7369c330bdd065e
    readThreadShell,
    useAllEnvironmentProjectSnapshotsReady,
    useDelegatedUnderParent,
-@@ -273,6 +274,7 @@ import { onNavigationBlocked } from "../lib/navigationBlockers";
+@@ -278,6 +279,7 @@ import { onNavigationBlocked } from "../lib/navigationBlockers";
  import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
  import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
  import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
@@ -26316,7 +26311,7 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..fb6708eaf05ba9abf7369c330bdd065e
  import {
    composerDraftHasUserContent,
    DraftId,
-@@ -713,6 +715,15 @@ function useSidebarThreads(input: {
+@@ -724,6 +726,15 @@ function useSidebarThreads(input: {
      toggleSnoozedShelf: () => setSnoozedShelfExpanded((value) => !value),
      workingShelfExpanded,
      toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
@@ -26332,7 +26327,7 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..fb6708eaf05ba9abf7369c330bdd065e
      projectFolders,
      toggleProjectFolder: (group: SidebarProjectSnapshot) => {
        const keys = sidebarFolderExpansionKeys(group);
-@@ -1475,6 +1486,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1499,6 +1510,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
      toggleSnoozedShelf,
      workingShelfExpanded,
      toggleWorkingShelf,
@@ -26340,7 +26335,7 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..fb6708eaf05ba9abf7369c330bdd065e
      projectFolders,
      toggleProjectFolder,
      toggleProjectFolderShowAll,
-@@ -1509,20 +1521,35 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1533,20 +1545,35 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
    });
  
    const setThreadGroups = useSetThreadGroups();
@@ -26387,10 +26382,10 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..fb6708eaf05ba9abf7369c330bdd065e
 +    );
 +    setAllAgentTreesExpanded(expanded);
 +  };
-   // Unpin group also covers pinned members the outline hides (other projects, snoozed, settled),
-   // since any of them would bring the group back to Pinned.
-   const pinnedThreadsByGroup = threadGroups(
-@@ -3370,6 +3397,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+   const pinnedByGroup = pinnedThreadsByGroup(threads);
+   const groupPinTargets = (outline: Parameters<typeof SidebarThreadGroup>[0]["outline"]) =>
+     threadGroupPinTargets(
+@@ -3422,6 +3449,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
            thread.environmentId,
            messages,
          );
@@ -26398,7 +26393,7 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..fb6708eaf05ba9abf7369c330bdd065e
          // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
          const wasPoppedOut = isThreadPoppedOut(threadRef);
          const clicked = await settlePromise(() =>
-@@ -3414,6 +3442,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3466,6 +3494,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                    titleRegeneration: configLoaded,
                  },
                  snoozePresets,
@@ -26406,7 +26401,7 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..fb6708eaf05ba9abf7369c330bdd065e
                  confirmsDelete: confirmThreadDelete,
                },
                messages,
-@@ -3460,6 +3489,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3512,6 +3541,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
            case "unsettle":
              attemptUnsettle(threadRef);
              return;
@@ -26418,7 +26413,7 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..fb6708eaf05ba9abf7369c330bdd065e
            case "unsnooze":
              attemptUnsnooze(threadRef);
              return;
-@@ -3779,6 +3813,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3832,6 +3866,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                    onOpenAddProject={openAddProjectCommandPalette}
                  />
                }
@@ -26427,20 +26422,19 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..fb6708eaf05ba9abf7369c330bdd065e
                newThreadDisabled={projects.length === 0}
                newThreadShortcutLabel={newThreadShortcutLabel}
 diff --git a/apps/web/src/components/T3Wordmark.tsx b/apps/web/src/components/T3Wordmark.tsx
-index d0882a5dd61e3c4dd8d0f0a63cc8044a949504e6..0d1ea15e59a4bf7b7f379a462519e14a3ae9bbf4 100644
+index b70b60826..0d1ea15e5 100644
 --- a/apps/web/src/components/T3Wordmark.tsx
 +++ b/apps/web/src/components/T3Wordmark.tsx
-@@ -1,12 +1,23 @@
+@@ -1,11 +1,23 @@
  import type { SVGProps } from "react";
  
+-import { T3_WORDMARK_PATH } from "./t3WordmarkPath";
+-
 +/** This unofficial build's own mark. It keeps the file and name upstream code imports. */
  export function T3Wordmark(props: SVGProps<SVGSVGElement>) {
    return (
 -    <svg {...props} viewBox="15.5309 37 94.3941 56.96" xmlns="http://www.w3.org/2000/svg">
--      <path
--        d="M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509ZM86.7253 93.96C82.832 93.96 78.9653 93.4533 75.1253 92.44C71.2853 91.3733 68.032 89.88 65.3653 87.96L70.4053 78.04C72.5386 79.5867 75.0186 80.8133 77.8453 81.72C80.672 82.6267 83.5253 83.08 86.4053 83.08C89.6586 83.08 92.2186 82.44 94.0853 81.16C95.952 79.88 96.8853 78.12 96.8853 75.88C96.8853 73.7467 96.0586 72.0667 94.4053 70.84C92.752 69.6133 90.0853 69 86.4053 69H80.4853V60.44L96.0853 42.76L97.5253 47.4H68.1653V37H107.365V45.4L91.8453 63.08L85.2853 59.32H89.0453C95.9253 59.32 101.125 60.8667 104.645 63.96C108.165 67.0533 109.925 71.0267 109.925 75.88C109.925 79.0267 109.099 81.9867 107.445 84.76C105.792 87.48 103.259 89.6933 99.8453 91.4C96.432 93.1067 92.0586 93.96 86.7253 93.96Z"
--        fill="currentColor"
--      />
+-      <path d={T3_WORDMARK_PATH} fill="currentColor" />
 +    <svg
 +      {...props}
 +      viewBox="0 0 24 24"
@@ -26460,10 +26454,10 @@ index d0882a5dd61e3c4dd8d0f0a63cc8044a949504e6..0d1ea15e59a4bf7b7f379a462519e14a
    );
  }
 diff --git a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx b/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
-index c22532acd91be379cf1e7d9cfa1d9874b828fa10..7b26ebe30d7f9a9693083c5714971604930ae154 100644
+index 5579c7822..832a60947 100644
 --- a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
 +++ b/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
-@@ -16,6 +16,7 @@ import { lazy, Suspense } from "react";
+@@ -15,6 +15,7 @@ import { lazy, Suspense, useState } from "react";
  import { LinkedThreadPane } from "./LinkedThreadPane";
  import SideThreadPane from "./SideThreadPane";
  import { ThreadSubagentsPanel } from "./ThreadSubagentsPanel";
@@ -26471,7 +26465,7 @@ index c22532acd91be379cf1e7d9cfa1d9874b828fa10..7b26ebe30d7f9a9693083c5714971604
  import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
  import type { ShortcutMatchContext } from "../../keybindings";
  import { trackRequiredChunkLoad } from "../../lib/chunkReloadGuard";
-@@ -266,6 +267,8 @@ export function RightPanelSurfaceContent(props: {
+@@ -409,6 +410,8 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
        );
      case "subagents":
        return <ThreadSubagentsPanel key={scopedThreadKey(threadRef)} threadRef={threadRef} />;
@@ -26481,10 +26475,10 @@ index c22532acd91be379cf1e7d9cfa1d9874b828fa10..7b26ebe30d7f9a9693083c5714971604
        // Not lazy: revealing a suspended tiptap editor tears down its view and crashes the composer.
        return (
 diff --git a/apps/web/src/components/chat/ThreadRelationshipsControl.tsx b/apps/web/src/components/chat/ThreadRelationshipsControl.tsx
-index e19563e803f6a956cf6810da3374335092f763ef..8a4ee221cd60970d66f9871724f8977f9281ccab 100644
+index 02e7fca95..783a4cd08 100644
 --- a/apps/web/src/components/chat/ThreadRelationshipsControl.tsx
 +++ b/apps/web/src/components/chat/ThreadRelationshipsControl.tsx
-@@ -56,6 +56,7 @@ import {
+@@ -55,6 +55,7 @@ import {
    GitForkIcon,
    MessagesSquareIcon,
    MoreHorizontalIcon,
@@ -26492,7 +26486,7 @@ index e19563e803f6a956cf6810da3374335092f763ef..8a4ee221cd60970d66f9871724f8977f
    PanelRightIcon,
    PlusIcon,
    SquareIcon,
-@@ -1225,8 +1226,23 @@ export function ThreadRelationshipsPanel(props: {
+@@ -1233,8 +1234,23 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
            }
            data-thread-relationships-panel
            actions={
@@ -26518,10 +26512,10 @@ index e19563e803f6a956cf6810da3374335092f763ef..8a4ee221cd60970d66f9871724f8977f
                    <SharedTooltipTrigger
                      render={
 diff --git a/apps/web/src/components/sidebar/SidebarChrome.tsx b/apps/web/src/components/sidebar/SidebarChrome.tsx
-index 28c7d064bfbdf6962d7b53a665ce40376108d9cf..b66a831648532712269c1b3679c26402526f66a1 100644
+index 8999090de..ad1719329 100644
 --- a/apps/web/src/components/sidebar/SidebarChrome.tsx
 +++ b/apps/web/src/components/sidebar/SidebarChrome.tsx
-@@ -190,15 +190,18 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
+@@ -205,15 +205,18 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
  function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
    return (
      <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight">
@@ -26544,7 +26538,7 @@ index 28c7d064bfbdf6962d7b53a665ce40376108d9cf..b66a831648532712269c1b3679c26402
      </span>
    );
 diff --git a/apps/web/src/components/sidebar/SidebarDraftBlock.tsx b/apps/web/src/components/sidebar/SidebarDraftBlock.tsx
-index 0a00a54543ee6d4fea408944d78986ced083e47e..3fe57f04dd07e16d0fc6165b98a7ca0155298a7f 100644
+index d075aa79b..e32700bbd 100644
 --- a/apps/web/src/components/sidebar/SidebarDraftBlock.tsx
 +++ b/apps/web/src/components/sidebar/SidebarDraftBlock.tsx
 @@ -244,7 +244,6 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
@@ -26577,7 +26571,7 @@ index 0a00a54543ee6d4fea408944d78986ced083e47e..3fe57f04dd07e16d0fc6165b98a7ca01
                    <button
 diff --git a/apps/web/src/components/sidebar/SidebarNestedSubagents.test.ts b/apps/web/src/components/sidebar/SidebarNestedSubagents.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..10b841578d62c7228ca0eab3c282e26c4b32ee32
+index 000000000..10b841578
 --- /dev/null
 +++ b/apps/web/src/components/sidebar/SidebarNestedSubagents.test.ts
 @@ -0,0 +1,47 @@
@@ -26630,7 +26624,7 @@ index 0000000000000000000000000000000000000000..10b841578d62c7228ca0eab3c282e26c
 +});
 diff --git a/apps/web/src/components/sidebar/SidebarNestedSubagents.tsx b/apps/web/src/components/sidebar/SidebarNestedSubagents.tsx
 new file mode 100644
-index 0000000000000000000000000000000000000000..e140bc462149f55ed6c8aa501391f08594093fa3
+index 000000000..81ab3cfcb
 --- /dev/null
 +++ b/apps/web/src/components/sidebar/SidebarNestedSubagents.tsx
 @@ -0,0 +1,498 @@
@@ -26640,7 +26634,7 @@ index 0000000000000000000000000000000000000000..e140bc462149f55ed6c8aa501391f085
 +  hasUnseenCompletion,
 +  resolveThreadListRowStatus,
 +} from "@t3tools/client-runtime/state/thread-status";
-+import type { ScopedThreadRef } from "@t3tools/contracts";
++import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 +import { useNavigate } from "@tanstack/react-router";
 +import * as Schema from "effect/Schema";
 +import { useGT } from "gt-react";
@@ -26758,8 +26752,8 @@ index 0000000000000000000000000000000000000000..e140bc462149f55ed6c8aa501391f085
 +    isChosen: (key: string) => (trees.byKey[key] ?? trees.all) === true,
 +    setExpanded: (key: string, expanded: boolean) =>
 +      setTrees((current) => {
-+        const { [key]: _, ...rest } = current.byKey;
-+        const saved = Object.entries(rest).slice(1 - MAX_SAVED_AGENT_TREES);
++        const rest = Object.entries(current.byKey).filter(([other]) => other !== key);
++        const saved = rest.slice(1 - MAX_SAVED_AGENT_TREES);
 +        return { ...current, byKey: Object.fromEntries([...saved, [key, expanded]]) };
 +      }),
 +  };
@@ -26867,7 +26861,7 @@ index 0000000000000000000000000000000000000000..e140bc462149f55ed6c8aa501391f085
 +  const sideChats = current.filter((node) => node.shell.lineage.sideChat === true).length;
 +  const settledRow = `${parentRow}:settled`;
 +  return (
-+    <ul className="flex flex-col ps-4" aria-label={gt`Subagents and side chats`}>
++    <ul className="flex flex-col gap-0.5 ps-4 pt-0.5" aria-label={gt`Subagents and side chats`}>
 +      <ChildRows
 +        nodes={current}
 +        first={isChosen(ownerKey) ? PAGE : sideChats + VISIBLE}
@@ -26891,7 +26885,7 @@ index 0000000000000000000000000000000000000000..e140bc462149f55ed6c8aa501391f085
 +            <span>{gt`${{ count: settled.length }} settled`}</span>
 +          </button>
 +          {settledOpen ? (
-+            <ul className="flex flex-col">
++            <ul className="flex flex-col gap-0.5 pt-0.5">
 +              <ChildRows
 +                nodes={settled}
 +                first={PAGE}
@@ -27133,10 +27127,10 @@ index 0000000000000000000000000000000000000000..e140bc462149f55ed6c8aa501391f085
 +  );
 +}
 diff --git a/apps/web/src/components/sidebar/SidebarThreadGroup.tsx b/apps/web/src/components/sidebar/SidebarThreadGroup.tsx
-index 3eedd6dc62463d8177461fc28e3c2469bc44a6ba..21fe1f5377ce19517bbecc448deb18fb0b0345ef 100644
+index 9fe3b4e18..17d5a95ce 100644
 --- a/apps/web/src/components/sidebar/SidebarThreadGroup.tsx
 +++ b/apps/web/src/components/sidebar/SidebarThreadGroup.tsx
-@@ -216,6 +216,17 @@ export function useSidebarOutlines(input: {
+@@ -219,6 +219,17 @@ export function useSidebarOutlines(input: {
          : [...ids, key].slice(-MAX_COLLAPSED_GROUPS),
      );
    };
@@ -27154,7 +27148,7 @@ index 3eedd6dc62463d8177461fc28e3c2469bc44a6ba..21fe1f5377ce19517bbecc448deb18fb
    const outlines = sidebarOutlines(
      input.sections,
      new Set(stored),
-@@ -233,6 +244,7 @@ export function useSidebarOutlines(input: {
+@@ -236,6 +247,7 @@ export function useSidebarOutlines(input: {
        [...outlines.values()].map((outline) => [outline.group.id, outline]),
      ),
      toggleGroup,
@@ -27163,7 +27157,7 @@ index 3eedd6dc62463d8177461fc28e3c2469bc44a6ba..21fe1f5377ce19517bbecc448deb18fb
      orderedThreadKeys: threadKeys.filter(
        (key) => key === routeKey || !outlines.get(key)?.collapsed,
 diff --git a/apps/web/src/components/sidebar/SidebarThreadHeader.tsx b/apps/web/src/components/sidebar/SidebarThreadHeader.tsx
-index 675cef461b397006bf256c277a38719c2acb76ed..fca80ce93ead1f2734d6aa7cc78866b2fc840be7 100644
+index 71e24284b..0676aadf5 100644
 --- a/apps/web/src/components/sidebar/SidebarThreadHeader.tsx
 +++ b/apps/web/src/components/sidebar/SidebarThreadHeader.tsx
 @@ -1,5 +1,11 @@
@@ -27179,7 +27173,7 @@ index 675cef461b397006bf256c277a38719c2acb76ed..fca80ce93ead1f2734d6aa7cc78866b2
  import {
    type ComponentProps,
    type KeyboardEvent as ReactKeyboardEvent,
-@@ -17,6 +23,8 @@ import { textDirection } from "~/textDirection";
+@@ -23,6 +29,8 @@ import {
  export interface SidebarThreadHeaderProps {
    hasProjects: boolean;
    projectScope: ReactNode;
@@ -27188,7 +27182,7 @@ index 675cef461b397006bf256c277a38719c2acb76ed..fca80ce93ead1f2734d6aa7cc78866b2
    onNewThread: (event: ReactMouseEvent) => void;
    newThreadDisabled: boolean;
    newThreadShortcutLabel: string | null | undefined;
-@@ -36,6 +44,7 @@ export interface SidebarThreadHeaderProps {
+@@ -42,6 +50,7 @@ export interface SidebarThreadHeaderProps {
  export function SidebarThreadHeader({
    hasProjects,
    projectScope,
@@ -27196,7 +27190,7 @@ index 675cef461b397006bf256c277a38719c2acb76ed..fca80ce93ead1f2734d6aa7cc78866b2
    onNewThread,
    newThreadDisabled,
    newThreadShortcutLabel,
-@@ -103,6 +112,17 @@ export function SidebarThreadHeader({
+@@ -93,6 +102,17 @@ export function SidebarThreadHeader({
          ) : null}
        </div>
        <div className="flex shrink-0 items-center">
@@ -27215,7 +27209,7 @@ index 675cef461b397006bf256c277a38719c2acb76ed..fca80ce93ead1f2734d6aa7cc78866b2
          <SidebarHeaderIconButton
            label={gt`New thread`}
 diff --git a/apps/web/src/components/sidebar/SidebarThreadRow.tsx b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
-index ed3a4eb73040ad166341d5c7b605e47a8684dc68..1f00b20f2fcf924df336e82fe2a9b097c85542e5 100644
+index c0100efff..05ccd80c8 100644
 --- a/apps/web/src/components/sidebar/SidebarThreadRow.tsx
 +++ b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
 @@ -31,6 +31,7 @@ import {
@@ -27224,9 +27218,9 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..1f00b20f2fcf924df336e82fe2a9b097
  import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 +import { SidebarNestedSubagents, SidebarSubagentsToggle } from "./SidebarNestedSubagents";
  import { secondTick, toServerClock } from "@t3tools/client-runtime/clock";
- import {
-   AuthOrchestrationOperateScope,
-@@ -1511,6 +1512,30 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+ import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+@@ -1515,6 +1516,30 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
    ) : null;
    const showPin =
      props.isPinned && (!sortable?.isDragging || (props.dragOverPinned && props.dropVerb === null));
@@ -27257,7 +27251,7 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..1f00b20f2fcf924df336e82fe2a9b097
    const pinIndicator = showPin ? (
      props.pinningSupported && canOperateThread && !sortable?.isDragging ? (
        <SharedTooltipTrigger
-@@ -1968,7 +1993,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1972,7 +1997,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                    ? "flex flex-col justify-center px-2.5 py-1.5"
                    : "flex h-9 items-center gap-2.5 px-2.5",
                  // Lines titles up with the folder name, past its chevron and icon.
@@ -27266,23 +27260,23 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..1f00b20f2fcf924df336e82fe2a9b097
                )}
                onClick={handleClick}
                onPointerEnter={intentPrefetch.onPointerEnter}
-@@ -1980,6 +2005,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1984,6 +2009,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
              />
            }
          >
 +          {subagentsToggle}
            {/* `contents` keeps one-line rows a single flex row. */}
            <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
-             {inFolder ? null : (
-@@ -2000,7 +2026,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+             {inFolder || !shows("projectIcon") ? null : (
+@@ -2004,7 +2030,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                </span>
              )}
-             {outline ? projectFavicon : null}
+             {outline && shows("projectIcon") ? projectFavicon : null}
 -            {draftIndicator}
              {title}
              {outline ? (
                // The title keeps most of the line: a long machine name truncates first.
-@@ -2010,6 +2035,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2014,6 +2039,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
              ) : multiline ? (
                titleLineItems
              ) : null}
@@ -27290,7 +27284,7 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..1f00b20f2fcf924df336e82fe2a9b097
              {pinIndicator}
              {hostPressureIcon}
              {multiline || !shows("terminals") ? null : terminalStatusIcon}
-@@ -2163,6 +2189,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2167,6 +2193,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
            </div>
            {multiline ? metaLine : null}
          </ThreadHoverCardTrigger>
@@ -27298,7 +27292,7 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..1f00b20f2fcf924df336e82fe2a9b097
        </li>
      );
    }
-@@ -2207,6 +2234,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2211,6 +2238,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
            />
          }
        >
@@ -27306,7 +27300,7 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..1f00b20f2fcf924df336e82fe2a9b097
          {/* Set through a class, not an inline height: without app CSS (browser tests), the
              unstyled contents would overflow a fixed height onto the next card. */}
          <div
-@@ -2230,7 +2258,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2234,7 +2262,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                  LINE_BADGE_ROOM_CLASS_NAME,
                )}
              >
@@ -27314,7 +27308,7 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..1f00b20f2fcf924df336e82fe2a9b097
                {renderLine("top", topTokens.slice(0, leadingTopTokens))}
                {/* Left of the status slot, the pin would slide when hover swaps the
                    label for the wider row controls. */}
-@@ -2259,9 +2286,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2263,9 +2290,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                            // put it.
                            snoozeMenuOpen && "absolute right-0 opacity-0",
                          ),
@@ -27327,7 +27321,7 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..1f00b20f2fcf924df336e82fe2a9b097
                    {statusInSlot && statusNode !== null ? (
                      statusNode
                    ) : timeInStatusSlot ? (
-@@ -2353,6 +2382,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2357,6 +2386,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
            {metaLine}
          </div>
        </ThreadHoverCardTrigger>
@@ -27336,10 +27330,10 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..1f00b20f2fcf924df336e82fe2a9b097
    );
  });
 diff --git a/apps/web/src/components/threadActionMenu.logic.ts b/apps/web/src/components/threadActionMenu.logic.ts
-index 67aee61eabd8cfda550b3c5df3b4b56aff4c876b..c7ed896f6f6da44905f397ab01486bae58ba2913 100644
+index 3a8301a9f..94d5057f4 100644
 --- a/apps/web/src/components/threadActionMenu.logic.ts
 +++ b/apps/web/src/components/threadActionMenu.logic.ts
-@@ -14,6 +14,7 @@ export type ThreadActionMenuId =
+@@ -16,6 +16,7 @@ export type ThreadActionMenuId =
    | "unpin"
    | "settle"
    | "unsettle"
@@ -27347,7 +27341,7 @@ index 67aee61eabd8cfda550b3c5df3b4b56aff4c876b..c7ed896f6f6da44905f397ab01486bae
    | "auto-settle"
    | "auto-settle:enabled"
    | "auto-settle:disabled"
-@@ -153,6 +154,8 @@ export type SidebarThreadMenuState = Omit<
+@@ -155,6 +156,8 @@ export type SidebarThreadMenuState = Omit<
    "canFind" | "autoSettleEnabled" | "groups" | "supports"
  > & {
    readonly supports: Omit<ThreadActionMenuState["supports"], "autoSettleOptOut">;
@@ -27356,7 +27350,7 @@ index 67aee61eabd8cfda550b3c5df3b4b56aff4c876b..c7ed896f6f6da44905f397ab01486bae
    /** Delete asks first only while the confirm setting is on, so only then does it read Delete…. */
    readonly confirmsDelete: boolean;
  };
-@@ -199,6 +202,7 @@ export function isThreadTriageAction(action: string): boolean {
+@@ -201,6 +204,7 @@ export function isThreadTriageAction(action: string): boolean {
    return (
      action === "settle" ||
      action === "unsettle" ||
@@ -27364,7 +27358,7 @@ index 67aee61eabd8cfda550b3c5df3b4b56aff4c876b..c7ed896f6f6da44905f397ab01486bae
      action === "snooze" ||
      action === "unsnooze" ||
      action.startsWith("snooze:")
-@@ -410,6 +414,15 @@ export function buildSidebarThreadMenuItems(
+@@ -412,6 +416,15 @@ export function buildSidebarThreadMenuItems(
                  id: "settle" as const,
                  label: resolve(msg({ context: "verb, settle the thread" })`Settle`),
                },
@@ -27381,7 +27375,7 @@ index 67aee61eabd8cfda550b3c5df3b4b56aff4c876b..c7ed896f6f6da44905f397ab01486bae
        : []),
      ...(state.hasCompletedRun && !state.isRunning
 diff --git a/apps/web/src/components/ui/standalone-page.tsx b/apps/web/src/components/ui/standalone-page.tsx
-index 987c4c09a91156d50d6cf1396f20cfc88adf4ad3..7102f8d40b326a60445d9b69527b7a7725e1912f 100644
+index 987c4c09a..7102f8d40 100644
 --- a/apps/web/src/components/ui/standalone-page.tsx
 +++ b/apps/web/src/components/ui/standalone-page.tsx
 @@ -23,10 +23,15 @@ export function StandalonePageHeader({
@@ -27406,12 +27400,12 @@ index 987c4c09a91156d50d6cf1396f20cfc88adf4ad3..7102f8d40b326a60445d9b69527b7a77
        </div>
 diff --git a/apps/web/src/components/workflowGraph/WorkflowGraph.tsx b/apps/web/src/components/workflowGraph/WorkflowGraph.tsx
 new file mode 100644
-index 0000000000000000000000000000000000000000..064243ac679497080d35a81a8700e0e0355f872c
+index 000000000..4aa449e82
 --- /dev/null
 +++ b/apps/web/src/components/workflowGraph/WorkflowGraph.tsx
 @@ -0,0 +1,546 @@
 +import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-+import { ThreadId, EnvironmentId } from "@t3tools/contracts";
++import { ThreadId, EnvironmentId } from "@t3tools/contracts/baseSchemas";
 +import { useNavigate } from "@tanstack/react-router";
 +import { useGT } from "gt-react";
 +import {
@@ -27958,13 +27952,14 @@ index 0000000000000000000000000000000000000000..064243ac679497080d35a81a8700e0e0
 +}
 diff --git a/apps/web/src/components/workflowGraph/WorkflowPanel.tsx b/apps/web/src/components/workflowGraph/WorkflowPanel.tsx
 new file mode 100644
-index 0000000000000000000000000000000000000000..5b9306e980c0a8f5d1e548dfd1d4ec6ef0184154
+index 000000000..2aabc5d26
 --- /dev/null
 +++ b/apps/web/src/components/workflowGraph/WorkflowPanel.tsx
-@@ -0,0 +1,472 @@
+@@ -0,0 +1,473 @@
 +import { workflowReferenceThreadId } from "@t3tools/client-runtime/workflows";
 +import { resolveWorkspaceFilePath, workspaceRelativeFilePath } from "@t3tools/shared/path";
-+import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
++import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
++import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 +import { useGT, useLocale } from "gt-react";
 +import { ChevronRightIcon, SearchIcon } from "lucide-react";
 +import {
@@ -28436,11 +28431,12 @@ index 0000000000000000000000000000000000000000..5b9306e980c0a8f5d1e548dfd1d4ec6e
 +}
 diff --git a/apps/web/src/components/workflowGraph/workflowFlow.test.ts b/apps/web/src/components/workflowGraph/workflowFlow.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..f4f61b8e8a281dd68664f1805628bed05b9c3d3c
+index 000000000..da32189e7
 --- /dev/null
 +++ b/apps/web/src/components/workflowGraph/workflowFlow.test.ts
-@@ -0,0 +1,212 @@
-+import type { EnvironmentId, WorkflowRun } from "@t3tools/contracts";
+@@ -0,0 +1,213 @@
++import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
++import type { WorkflowRun } from "@t3tools/contracts/workflow";
 +import { describe, expect, it } from "vite-plus/test";
 +
 +import { flowEdges, flowRows, fromT3Run, parseSwarmRun, swarmFolders } from "./workflowFlow";
@@ -28654,11 +28650,12 @@ index 0000000000000000000000000000000000000000..f4f61b8e8a281dd68664f1805628bed0
 +});
 diff --git a/apps/web/src/components/workflowGraph/workflowFlow.ts b/apps/web/src/components/workflowGraph/workflowFlow.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..80bdaf77fc68c67d6ca407eefb072b2367cd4f4e
+index 000000000..9a659db66
 --- /dev/null
 +++ b/apps/web/src/components/workflowGraph/workflowFlow.ts
-@@ -0,0 +1,470 @@
-+import type { EnvironmentId, WorkflowRun, WorkflowRunDetail } from "@t3tools/contracts";
+@@ -0,0 +1,471 @@
++import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
++import type { WorkflowRun, WorkflowRunDetail } from "@t3tools/contracts/workflow";
 +import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
 +
 +/** One step of a run, whichever engine ran it. */
@@ -29130,11 +29127,11 @@ index 0000000000000000000000000000000000000000..80bdaf77fc68c67d6ca407eefb072b23
 +}
 diff --git a/apps/web/src/components/workflowGraph/workflowScope.browser.test.tsx b/apps/web/src/components/workflowGraph/workflowScope.browser.test.tsx
 new file mode 100644
-index 0000000000000000000000000000000000000000..35474387f582d7194a7b2834a280fcb67137da12
+index 000000000..0f88b5757
 --- /dev/null
 +++ b/apps/web/src/components/workflowGraph/workflowScope.browser.test.tsx
 @@ -0,0 +1,232 @@
-+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
++import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 +import { expect, it, vi } from "vite-plus/test";
 +import { page, userEvent } from "vite-plus/test/browser";
 +import { WorkflowGraph } from "./WorkflowGraph";
@@ -29367,10 +29364,10 @@ index 0000000000000000000000000000000000000000..35474387f582d7194a7b2834a280fcb6
 +  expect(card("badend")).not.toMatch(/NaN|\d+[smh]\b/);
 +});
 diff --git a/apps/web/src/components/workflows/WorkflowsPage.tsx b/apps/web/src/components/workflows/WorkflowsPage.tsx
-index bd8c201a3db18a0ec978698295062c57dcdb394b..421237438f29b3a5843f6d81382bbdd84bfac90f 100644
+index 853980a68..9623bc5d3 100644
 --- a/apps/web/src/components/workflows/WorkflowsPage.tsx
 +++ b/apps/web/src/components/workflows/WorkflowsPage.tsx
-@@ -33,6 +33,7 @@ import {
+@@ -36,6 +36,7 @@ import {
  import { WorkspacePageHeader } from "../WorkspacePageHeader";
  import { WorkflowsEmpty } from "./WorkflowsEmpty";
  import { WorkflowInbox } from "./WorkflowInbox";
@@ -29378,9 +29375,9 @@ index bd8c201a3db18a0ec978698295062c57dcdb394b..421237438f29b3a5843f6d81382bbdd8
  import {
    activeWorkflowPaneTab,
    toggleWorkflowPaneTab,
-@@ -50,8 +51,7 @@ export interface WorkflowsSearch extends WorkflowPaneState {
-   /** Show the definition files instead of the runs: all of them, or `file` in the editor. */
-   readonly definitions?: boolean;
+@@ -54,8 +55,7 @@ export interface WorkflowsSearch extends WorkflowPaneState {
+   /** The list to return to from a file, which always opens on its own server. */
+   readonly definitions?: boolean | "all";
    readonly file?: string | undefined;
 -  /** Only what needs you, worked through as a queue, instead of every run. */
 -  readonly view?: "queue";
@@ -29388,10 +29385,10 @@ index bd8c201a3db18a0ec978698295062c57dcdb394b..421237438f29b3a5843f6d81382bbdd8
    /** The picked question's run shows in place of the question. */
    readonly detail?: "run";
  }
-@@ -99,14 +99,15 @@ export function WorkflowsPage() {
+@@ -104,14 +104,15 @@ export function WorkflowsPage() {
        : null;
-   const run = search.run === undefined ? {} : { run: search.run };
-   const editing = search.definitions === true || search.file !== undefined;
+   const run = search.run === undefined || allServers ? {} : { run: search.run };
+   const editing = Boolean(search.definitions) || search.file !== undefined;
 +  const graphs = search.view === "graphs" && !editing;
    const queue = search.view === "queue" && !editing;
    const scopeView = queue ? { view: "queue" as const } : {};
@@ -29407,19 +29404,21 @@ index bd8c201a3db18a0ec978698295062c57dcdb394b..421237438f29b3a5843f6d81382bbdd8
      go({ ...env, ...(next === "queue" ? { view: "queue" as const } : {}) });
    };
    // A run opened in place of its question is a step Browser Back undoes; closing it does the same.
-@@ -277,8 +278,9 @@ export function WorkflowsPage() {
+@@ -299,9 +300,10 @@ export function WorkflowsPage() {
                  </>
                )}
              </WorkspaceBreadcrumb>
--            {(connected.length > 1 && environmentId !== null) ||
+-            {(allServers && connected.length > 0) ||
+-            (connected.length > 1 && environmentId !== null) ||
 -            ((away !== null || turnedOff) && connected.length > 0) ? (
 +            {!graphs &&
-+            ((connected.length > 1 && environmentId !== null) ||
++            ((allServers && connected.length > 0) ||
++              (connected.length > 1 && environmentId !== null) ||
 +              ((away !== null || turnedOff) && connected.length > 0)) ? (
                <Select
-                 value={environmentId ?? asked}
-                 onValueChange={(value) => {
-@@ -317,9 +319,10 @@ export function WorkflowsPage() {
+                 value={allServers ? "" : (environmentId ?? asked)}
+                 itemToStringValue={(value) => value || "all"}
+@@ -340,9 +342,10 @@ export function WorkflowsPage() {
                <ToggleGroup
                  aria-label={gt`How to show workflows`}
                  size="sm"
@@ -29432,7 +29431,7 @@ index bd8c201a3db18a0ec978698295062c57dcdb394b..421237438f29b3a5843f6d81382bbdd8
                  }}
                >
                  <Toggle value="queue">
-@@ -330,6 +333,7 @@ export function WorkflowsPage() {
+@@ -353,6 +356,7 @@ export function WorkflowsPage() {
                  <Toggle value="all">
                    <T context="every workflow run">All runs</T>
                  </Toggle>
@@ -29440,7 +29439,7 @@ index bd8c201a3db18a0ec978698295062c57dcdb394b..421237438f29b3a5843f6d81382bbdd8
                </ToggleGroup>
              )}
              {environmentId === null || editing ? null : (
-@@ -346,7 +350,9 @@ export function WorkflowsPage() {
+@@ -369,7 +373,9 @@ export function WorkflowsPage() {
                </Button>
              )}
            </WorkspacePageHeader>
@@ -29452,38 +29451,23 @@ index bd8c201a3db18a0ec978698295062c57dcdb394b..421237438f29b3a5843f6d81382bbdd8
                fallback={
                  <p className="p-6 text-sm text-muted-foreground" role="status">
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 34964e2ec965646930452aedfc62edfcd9f831c6..2c3392c80188b8cf4be86a1077fb7e2a290ba6c4 100644
+index 7ad901c91..ba0cb4190 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -23842,5 +23842,41 @@
-   "db7510b9fd01d062": "Überschreibungen",
-   "4b0d04596075e4c8": "Jedes Repository verwendet das Standardkonto. Füge eine Überschreibung hinzu, um für einen Besitzer oder ein Repository eine andere Anmeldung zu verwenden.",
-   "1c62629150f90c20": "Alle Repositorys dieses Besitzers",
--  "d474542c17ada902": "Überschreibung hinzufügen"
-+  "d474542c17ada902": "Überschreibung hinzufügen",
+@@ -13393,5 +13393,26 @@
+   "bb1270b2126e33f3": ["Auf ", ["count"], " Umgebungen"],
+   "7411bdeb7cecff5d": ["Alle anderen Clients auf ", ["environment"], " abmelden?"],
+   "a3ba97233cdeb61c": ["Alle anderen Clients auf ", ["count"], " Umgebungen abmelden?"],
+-  "5effc6199cade99e": ["Verknüpfungen von anderen Rechnern funktionieren dann nicht mehr: ", ["machines"], "."]
++  "5effc6199cade99e": ["Verknüpfungen von anderen Rechnern funktionieren dann nicht mehr: ", ["machines"], "."],
 +  "62b21aa03339236f": "Alle einklappen",
 +  "b9f013faa0494d8b": "Alle ausklappen",
-+  "e4e1267f9fe51c83": [
-+    "Nebenchats und Subagenten von ",
-+    [
-+      "title"
-+    ]
-+  ],
-+  "4af26deafc330aa9": [
-+    [
-+      "count"
-+    ],
-+    " erledigt"
-+  ],
++  "e4e1267f9fe51c83": ["Nebenchats und Subagenten von ", ["title"]],
++  "4af26deafc330aa9": [["count"], " erledigt"],
 +  "eeb419d8239a42b2": "Benötigt",
 +  "4a9fcd4a456ad1d0": "Workflow-Graph",
 +  "08ccce1a7f46af19": "Zeitleiste",
-+  "c0632754a7f9a225": [
-+    "Runde ",
-+    [
-+      "round"
-+    ]
-+  ],
++  "c0632754a7f9a225": ["Runde ", ["round"]],
 +  "11a6fb43b76afea1": "Parallel",
 +  "cde0eb08a9da18cf": "Geordnet",
 +  "4db70716a7e2492a": "Schrittdetails",
@@ -29499,38 +29483,23 @@ index 34964e2ec965646930452aedfc62edfcd9f831c6..2c3392c80188b8cf4be86a1077fb7e2a
 +  "323fc526e0ca471b": "Alle Nebenchats erledigen"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index a89059b1c67683fcbf90298d259aba4b510012f6..5bdbc5f5e8e0ab76b912dfd1f7c6bc515eb88446 100644
+index d25251dd9..a59fdca6a 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -23463,5 +23463,41 @@
-   "db7510b9fd01d062": "Overrides",
-   "4b0d04596075e4c8": "Every repository uses the default account. Add an override to use another login for one owner or repository.",
-   "1c62629150f90c20": "All of this owner's repositories",
--  "d474542c17ada902": "Add override"
-+  "d474542c17ada902": "Add override",
+@@ -12605,5 +12605,26 @@
+   "bb1270b2126e33f3": ["On ", ["count"], " environments"],
+   "7411bdeb7cecff5d": ["Sign out all other clients on ", ["environment"], "?"],
+   "a3ba97233cdeb61c": ["Sign out all other clients on ", ["count"], " environments?"],
+-  "5effc6199cade99e": ["Links from other machines stop working: ", ["machines"], "."]
++  "5effc6199cade99e": ["Links from other machines stop working: ", ["machines"], "."],
 +  "62b21aa03339236f": "Collapse all",
 +  "b9f013faa0494d8b": "Expand all",
-+  "e4e1267f9fe51c83": [
-+    "Side chats and subagents of ",
-+    [
-+      "title"
-+    ]
-+  ],
-+  "4af26deafc330aa9": [
-+    [
-+      "count"
-+    ],
-+    " settled"
-+  ],
++  "e4e1267f9fe51c83": ["Side chats and subagents of ", ["title"]],
++  "4af26deafc330aa9": [["count"], " settled"],
 +  "eeb419d8239a42b2": "Needs",
 +  "4a9fcd4a456ad1d0": "Workflow graph",
 +  "08ccce1a7f46af19": "Timeline",
-+  "c0632754a7f9a225": [
-+    "Round ",
-+    [
-+      "round"
-+    ]
-+  ],
++  "c0632754a7f9a225": ["Round ", ["round"]],
 +  "11a6fb43b76afea1": "Parallel",
 +  "cde0eb08a9da18cf": "Ordered",
 +  "4db70716a7e2492a": "Step details",
@@ -29546,38 +29515,23 @@ index a89059b1c67683fcbf90298d259aba4b510012f6..5bdbc5f5e8e0ab76b912dfd1f7c6bc51
 +  "323fc526e0ca471b": "Settle all side chats"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index f922f792d50280a36abd934d3d9f79a6ebabd6d1..d8c22e501f925f91b4966e568405fb009d3a81b4 100644
+index 7ba408841..6fa9071dc 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -23771,5 +23771,41 @@
-   "db7510b9fd01d062": "Anulaciones",
-   "4b0d04596075e4c8": "Todos los repositorios usan la cuenta predeterminada. Añade una anulación para usar otro inicio de sesión en un propietario o repositorio.",
-   "1c62629150f90c20": "Todos los repositorios de este propietario",
--  "d474542c17ada902": "Añadir anulación"
-+  "d474542c17ada902": "Añadir anulación",
+@@ -13139,5 +13139,26 @@
+   "bb1270b2126e33f3": ["En ", ["count"], " entornos"],
+   "7411bdeb7cecff5d": ["¿Cerrar la sesión de los demás clientes en ", ["environment"], "?"],
+   "a3ba97233cdeb61c": ["¿Cerrar la sesión de los demás clientes en ", ["count"], " entornos?"],
+-  "5effc6199cade99e": ["Los vínculos de otros equipos dejan de funcionar: ", ["machines"], "."]
++  "5effc6199cade99e": ["Los vínculos de otros equipos dejan de funcionar: ", ["machines"], "."],
 +  "62b21aa03339236f": "Contraer todo",
 +  "b9f013faa0494d8b": "Expandir todo",
-+  "e4e1267f9fe51c83": [
-+    "Chats laterales y subagentes de ",
-+    [
-+      "title"
-+    ]
-+  ],
-+  "4af26deafc330aa9": [
-+    "Resueltos: ",
-+    [
-+      "count"
-+    ]
-+  ],
++  "e4e1267f9fe51c83": ["Chats laterales y subagentes de ", ["title"]],
++  "4af26deafc330aa9": ["Resueltos: ", ["count"]],
 +  "eeb419d8239a42b2": "Requiere",
 +  "4a9fcd4a456ad1d0": "Grafo del flujo de trabajo",
 +  "08ccce1a7f46af19": "Cronología",
-+  "c0632754a7f9a225": [
-+    "Ronda ",
-+    [
-+      "round"
-+    ]
-+  ],
++  "c0632754a7f9a225": ["Ronda ", ["round"]],
 +  "11a6fb43b76afea1": "En paralelo",
 +  "cde0eb08a9da18cf": "En orden",
 +  "4db70716a7e2492a": "Detalles del paso",
@@ -29593,38 +29547,23 @@ index f922f792d50280a36abd934d3d9f79a6ebabd6d1..d8c22e501f925f91b4966e568405fb00
 +  "323fc526e0ca471b": "Resolver todos los chats laterales"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index c5b41e43285c4ea48077b0dec7bafc231bf846df..a99d5e446a4037e04b68756fa5ef0371999b5fbc 100644
+index 5f2136e8c..453799003 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -23879,5 +23879,41 @@
-   "db7510b9fd01d062": "Remplacements",
-   "4b0d04596075e4c8": "Chaque dépôt utilise le compte par défaut. Ajoutez un remplacement pour utiliser un autre identifiant pour un propriétaire ou un dépôt.",
-   "1c62629150f90c20": "Tous les dépôts de ce propriétaire",
--  "d474542c17ada902": "Ajouter un remplacement"
-+  "d474542c17ada902": "Ajouter un remplacement",
+@@ -13198,5 +13198,26 @@
+   "bb1270b2126e33f3": ["Sur ", ["count"], " environnements"],
+   "7411bdeb7cecff5d": ["Déconnecter tous les autres clients sur ", ["environment"], " ?"],
+   "a3ba97233cdeb61c": ["Déconnecter tous les autres clients sur ", ["count"], " environnements ?"],
+-  "5effc6199cade99e": ["Les liens d’autres machines cessent de fonctionner : ", ["machines"], "."]
++  "5effc6199cade99e": ["Les liens d’autres machines cessent de fonctionner : ", ["machines"], "."],
 +  "62b21aa03339236f": "Tout réduire",
 +  "b9f013faa0494d8b": "Tout développer",
-+  "e4e1267f9fe51c83": [
-+    "Discussions annexes et sous-agents de ",
-+    [
-+      "title"
-+    ]
-+  ],
-+  "4af26deafc330aa9": [
-+    "Clos : ",
-+    [
-+      "count"
-+    ]
-+  ],
++  "e4e1267f9fe51c83": ["Discussions annexes et sous-agents de ", ["title"]],
++  "4af26deafc330aa9": ["Clos : ", ["count"]],
 +  "eeb419d8239a42b2": "Nécessite",
 +  "4a9fcd4a456ad1d0": "Graphe du workflow",
 +  "08ccce1a7f46af19": "Chronologie",
-+  "c0632754a7f9a225": [
-+    "Tour ",
-+    [
-+      "round"
-+    ]
-+  ],
++  "c0632754a7f9a225": ["Tour ", ["round"]],
 +  "11a6fb43b76afea1": "En parallèle",
 +  "cde0eb08a9da18cf": "Ordonné",
 +  "4db70716a7e2492a": "Détails de l’étape",
@@ -29640,39 +29579,23 @@ index c5b41e43285c4ea48077b0dec7bafc231bf846df..a99d5e446a4037e04b68756fa5ef0371
 +  "323fc526e0ca471b": "Clore toutes les discussions annexes"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index d9cad9478b6ad2d8cbd21ba2e0c647e82f55b724..e1f7f9bbd5eb5349753f0200b4e146b58159247a 100644
+index 47ddfa97c..c14f891c1 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -22697,5 +22697,42 @@
-   "db7510b9fd01d062": "上書き",
-   "4b0d04596075e4c8": "すべてのリポジトリでデフォルトのアカウントを使用します。オーナーやリポジトリごとに別のログインを使うには、上書きを追加してください。",
-   "1c62629150f90c20": "このオーナーのすべてのリポジトリ",
--  "d474542c17ada902": "上書きを追加"
-+  "d474542c17ada902": "上書きを追加",
+@@ -13221,5 +13221,26 @@
+   "bb1270b2126e33f3": [["count"], " 個の環境"],
+   "7411bdeb7cecff5d": [["environment"], " の他のクライアントをすべてサインアウトしますか？"],
+   "a3ba97233cdeb61c": [["count"], " 個の環境で他のクライアントをすべてサインアウトしますか？"],
+-  "5effc6199cade99e": ["他のマシンからのリンクは使えなくなります：", ["machines"], "。"]
++  "5effc6199cade99e": ["他のマシンからのリンクは使えなくなります：", ["machines"], "。"],
 +  "62b21aa03339236f": "すべて折りたたむ",
 +  "b9f013faa0494d8b": "すべて展開",
-+  "e4e1267f9fe51c83": [
-+    [
-+      "title"
-+    ],
-+    " のサイドチャットとサブエージェント"
-+  ],
-+  "4af26deafc330aa9": [
-+    "対応済み ",
-+    [
-+      "count"
-+    ],
-+    " 件"
-+  ],
++  "e4e1267f9fe51c83": [["title"], " のサイドチャットとサブエージェント"],
++  "4af26deafc330aa9": ["対応済み ", ["count"], " 件"],
 +  "eeb419d8239a42b2": "依存元",
 +  "4a9fcd4a456ad1d0": "ワークフローグラフ",
 +  "08ccce1a7f46af19": "タイムライン",
-+  "c0632754a7f9a225": [
-+    "ラウンド ",
-+    [
-+      "round"
-+    ]
-+  ],
++  "c0632754a7f9a225": ["ラウンド ", ["round"]],
 +  "11a6fb43b76afea1": "並列",
 +  "cde0eb08a9da18cf": "順次",
 +  "4db70716a7e2492a": "ステップの詳細",
@@ -29688,39 +29611,23 @@ index d9cad9478b6ad2d8cbd21ba2e0c647e82f55b724..e1f7f9bbd5eb5349753f0200b4e146b5
 +  "323fc526e0ca471b": "すべてのサイドチャットを対応済みにする"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index e262f8882a560a73cc63c2a21f859493610d7023..89e321910ac85a3c8fcc4931d71cd6c3d7c070f6 100644
+index 99f709458..06e3156ef 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -22516,5 +22516,42 @@
-   "db7510b9fd01d062": "재정의",
-   "4b0d04596075e4c8": "모든 저장소가 기본 계정을 사용합니다. 소유자나 저장소별로 다른 로그인을 사용하려면 재정의를 추가하세요.",
-   "1c62629150f90c20": "이 소유자의 모든 저장소",
--  "d474542c17ada902": "재정의 추가"
-+  "d474542c17ada902": "재정의 추가",
+@@ -12379,5 +12379,26 @@
+   "bb1270b2126e33f3": ["환경 ", ["count"], "개에서"],
+   "7411bdeb7cecff5d": [["environment"], "에서 다른 클라이언트를 모두 로그아웃할까요?"],
+   "a3ba97233cdeb61c": ["환경 ", ["count"], "개에서 다른 클라이언트를 모두 로그아웃할까요?"],
+-  "5effc6199cade99e": ["다른 컴퓨터에서의 연결이 작동하지 않게 됩니다: ", ["machines"], "."]
++  "5effc6199cade99e": ["다른 컴퓨터에서의 연결이 작동하지 않게 됩니다: ", ["machines"], "."],
 +  "62b21aa03339236f": "모두 접기",
 +  "b9f013faa0494d8b": "모두 펼치기",
-+  "e4e1267f9fe51c83": [
-+    [
-+      "title"
-+    ],
-+    "의 사이드 채팅과 서브에이전트"
-+  ],
-+  "4af26deafc330aa9": [
-+    "정리됨 ",
-+    [
-+      "count"
-+    ],
-+    "개"
-+  ],
++  "e4e1267f9fe51c83": [["title"], "의 사이드 채팅과 서브에이전트"],
++  "4af26deafc330aa9": ["정리됨 ", ["count"], "개"],
 +  "eeb419d8239a42b2": "선행 단계",
 +  "4a9fcd4a456ad1d0": "워크플로 그래프",
 +  "08ccce1a7f46af19": "타임라인",
-+  "c0632754a7f9a225": [
-+    [
-+      "round"
-+    ],
-+    "차"
-+  ],
++  "c0632754a7f9a225": [["round"], "차"],
 +  "11a6fb43b76afea1": "병렬",
 +  "cde0eb08a9da18cf": "순차",
 +  "4db70716a7e2492a": "단계 세부 정보",
@@ -29736,38 +29643,23 @@ index e262f8882a560a73cc63c2a21f859493610d7023..89e321910ac85a3c8fcc4931d71cd6c3
 +  "323fc526e0ca471b": "모든 사이드 채팅 정리"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index b73e59f554207e79e6085bd99cc79f97af8431c9..fded4c8759560ce192d1f50e82c0ca63b795df44 100644
+index 80931a668..a50121c3d 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -25474,5 +25474,41 @@
-   "db7510b9fd01d062": "Nadpisania",
-   "4b0d04596075e4c8": "Każde repozytorium używa konta domyślnego. Dodaj nadpisanie, aby użyć innego loginu dla właściciela lub repozytorium.",
-   "1c62629150f90c20": "Wszystkie repozytoria tego właściciela",
--  "d474542c17ada902": "Dodaj nadpisanie"
-+  "d474542c17ada902": "Dodaj nadpisanie",
+@@ -13953,5 +13953,26 @@
+   "bb1270b2126e33f3": ["W środowiskach: ", ["count"]],
+   "7411bdeb7cecff5d": ["Wylogować wszystkich pozostałych klientów na ", ["environment"], "?"],
+   "a3ba97233cdeb61c": ["Wylogować wszystkich pozostałych klientów w środowiskach (", ["count"], ")?"],
+-  "5effc6199cade99e": ["Połączenia z innych komputerów przestaną działać: ", ["machines"], "."]
++  "5effc6199cade99e": ["Połączenia z innych komputerów przestaną działać: ", ["machines"], "."],
 +  "62b21aa03339236f": "Zwiń wszystko",
 +  "b9f013faa0494d8b": "Rozwiń wszystko",
-+  "e4e1267f9fe51c83": [
-+    "Rozmowy boczne i subagenci wątku ",
-+    [
-+      "title"
-+    ]
-+  ],
-+  "4af26deafc330aa9": [
-+    "Dokończone: ",
-+    [
-+      "count"
-+    ]
-+  ],
++  "e4e1267f9fe51c83": ["Rozmowy boczne i subagenci wątku ", ["title"]],
++  "4af26deafc330aa9": ["Dokończone: ", ["count"]],
 +  "eeb419d8239a42b2": "Wymaga",
 +  "4a9fcd4a456ad1d0": "Graf przepływu pracy",
 +  "08ccce1a7f46af19": "Oś czasu",
-+  "c0632754a7f9a225": [
-+    "Runda ",
-+    [
-+      "round"
-+    ]
-+  ],
++  "c0632754a7f9a225": ["Runda ", ["round"]],
 +  "11a6fb43b76afea1": "Równolegle",
 +  "cde0eb08a9da18cf": "Po kolei",
 +  "4db70716a7e2492a": "Szczegóły kroku",
@@ -29783,38 +29675,23 @@ index b73e59f554207e79e6085bd99cc79f97af8431c9..fded4c8759560ce192d1f50e82c0ca63
 +  "323fc526e0ca471b": "Dokończ wszystkie czaty boczne"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 8efbd6f1fc591d1ae01e0225516daae350b03ec9..d62167644526332764ab11d04fa8890aad445f3e 100644
+index 5e9a7fe2a..35f8c366b 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -23780,5 +23780,41 @@
-   "db7510b9fd01d062": "Substituições",
-   "4b0d04596075e4c8": "Todos os repositórios usam a conta padrão. Adicione uma substituição para usar outro login em um proprietário ou repositório.",
-   "1c62629150f90c20": "Todos os repositórios deste proprietário",
--  "d474542c17ada902": "Adicionar substituição"
-+  "d474542c17ada902": "Adicionar substituição",
+@@ -13099,5 +13099,26 @@
+   "bb1270b2126e33f3": ["Em ", ["count"], " ambientes"],
+   "7411bdeb7cecff5d": ["Desconectar todos os outros clientes em ", ["environment"], "?"],
+   "a3ba97233cdeb61c": ["Desconectar todos os outros clientes em ", ["count"], " ambientes?"],
+-  "5effc6199cade99e": ["Os vínculos de outras máquinas param de funcionar: ", ["machines"], "."]
++  "5effc6199cade99e": ["Os vínculos de outras máquinas param de funcionar: ", ["machines"], "."],
 +  "62b21aa03339236f": "Recolher tudo",
 +  "b9f013faa0494d8b": "Expandir tudo",
-+  "e4e1267f9fe51c83": [
-+    "Chats paralelos e subagentes de ",
-+    [
-+      "title"
-+    ]
-+  ],
-+  "4af26deafc330aa9": [
-+    "Concluídos: ",
-+    [
-+      "count"
-+    ]
-+  ],
++  "e4e1267f9fe51c83": ["Chats paralelos e subagentes de ", ["title"]],
++  "4af26deafc330aa9": ["Concluídos: ", ["count"]],
 +  "eeb419d8239a42b2": "Requer",
 +  "4a9fcd4a456ad1d0": "Grafo do fluxo de trabalho",
 +  "08ccce1a7f46af19": "Linha do tempo",
-+  "c0632754a7f9a225": [
-+    "Rodada ",
-+    [
-+      "round"
-+    ]
-+  ],
++  "c0632754a7f9a225": ["Rodada ", ["round"]],
 +  "11a6fb43b76afea1": "Em paralelo",
 +  "cde0eb08a9da18cf": "Em ordem",
 +  "4db70716a7e2492a": "Detalhes da etapa",
@@ -29830,38 +29707,23 @@ index 8efbd6f1fc591d1ae01e0225516daae350b03ec9..d62167644526332764ab11d04fa8890a
 +  "323fc526e0ca471b": "Concluir todos os chats paralelos"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 6e23e9bbe173b4deeb766fa3d1116f6fa036a65e..9f01ebc5a57c08967d0b98c37bdf11b21c23211f 100644
+index ead24dd3e..bcd4aca92 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -25314,5 +25314,41 @@
-   "db7510b9fd01d062": "Переопределения",
-   "4b0d04596075e4c8": "Все репозитории используют аккаунт по умолчанию. Добавьте переопределение, чтобы использовать другой вход для владельца или репозитория.",
-   "1c62629150f90c20": "Все репозитории этого владельца",
--  "d474542c17ada902": "Добавить переопределение"
-+  "d474542c17ada902": "Добавить переопределение",
+@@ -13883,5 +13883,26 @@
+   "bb1270b2126e33f3": ["В средах: ", ["count"]],
+   "7411bdeb7cecff5d": ["Выйти на всех остальных клиентах в ", ["environment"], "?"],
+   "a3ba97233cdeb61c": ["Выйти на всех остальных клиентах в средах (", ["count"], ")?"],
+-  "5effc6199cade99e": ["Связи с других компьютеров перестанут работать: ", ["machines"], "."]
++  "5effc6199cade99e": ["Связи с других компьютеров перестанут работать: ", ["machines"], "."],
 +  "62b21aa03339236f": "Свернуть все",
 +  "b9f013faa0494d8b": "Развернуть все",
-+  "e4e1267f9fe51c83": [
-+    "Боковые чаты и субагенты: ",
-+    [
-+      "title"
-+    ]
-+  ],
-+  "4af26deafc330aa9": [
-+    "Разобрано: ",
-+    [
-+      "count"
-+    ]
-+  ],
++  "e4e1267f9fe51c83": ["Боковые чаты и субагенты: ", ["title"]],
++  "4af26deafc330aa9": ["Разобрано: ", ["count"]],
 +  "eeb419d8239a42b2": "Требуется",
 +  "4a9fcd4a456ad1d0": "Граф процесса",
 +  "08ccce1a7f46af19": "Хронология",
-+  "c0632754a7f9a225": [
-+    "Раунд ",
-+    [
-+      "round"
-+    ]
-+  ],
++  "c0632754a7f9a225": ["Раунд ", ["round"]],
 +  "11a6fb43b76afea1": "Параллельно",
 +  "cde0eb08a9da18cf": "По порядку",
 +  "4db70716a7e2492a": "Сведения о шаге",
@@ -29877,38 +29739,23 @@ index 6e23e9bbe173b4deeb766fa3d1116f6fa036a65e..9f01ebc5a57c08967d0b98c37bdf11b2
 +  "323fc526e0ca471b": "Разобрать все боковые чаты"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 1262cce2afc5dd088545fe064c0af8551f0a95c7..de7fd648c85733da5c7a0be1c6914ef68aad103d 100644
+index 567a6dec5..37acbc991 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -23604,5 +23604,41 @@
-   "db7510b9fd01d062": "Åsidosättningar",
-   "4b0d04596075e4c8": "Alla repon använder standardkontot. Lägg till en åsidosättning för att använda en annan inloggning för en ägare eller ett repo.",
-   "1c62629150f90c20": "Alla repon som ägaren har",
--  "d474542c17ada902": "Lägg till åsidosättning"
-+  "d474542c17ada902": "Lägg till åsidosättning",
+@@ -12879,5 +12879,26 @@
+   "bb1270b2126e33f3": ["På ", ["count"], " miljöer"],
+   "7411bdeb7cecff5d": ["Logga ut alla andra klienter på ", ["environment"], "?"],
+   "a3ba97233cdeb61c": ["Logga ut alla andra klienter på ", ["count"], " miljöer?"],
+-  "5effc6199cade99e": ["Länkar från andra datorer slutar fungera: ", ["machines"], "."]
++  "5effc6199cade99e": ["Länkar från andra datorer slutar fungera: ", ["machines"], "."],
 +  "62b21aa03339236f": "Fäll ihop alla",
 +  "b9f013faa0494d8b": "Fäll ut alla",
-+  "e4e1267f9fe51c83": [
-+    "Sidochattar och subagenter till ",
-+    [
-+      "title"
-+    ]
-+  ],
-+  "4af26deafc330aa9": [
-+    [
-+      "count"
-+    ],
-+    " klara"
-+  ],
++  "e4e1267f9fe51c83": ["Sidochattar och subagenter till ", ["title"]],
++  "4af26deafc330aa9": [["count"], " klara"],
 +  "eeb419d8239a42b2": "Kräver",
 +  "4a9fcd4a456ad1d0": "Arbetsflödesgraf",
 +  "08ccce1a7f46af19": "Tidslinje",
-+  "c0632754a7f9a225": [
-+    "Omgång ",
-+    [
-+      "round"
-+    ]
-+  ],
++  "c0632754a7f9a225": ["Omgång ", ["round"]],
 +  "11a6fb43b76afea1": "Parallellt",
 +  "cde0eb08a9da18cf": "I ordning",
 +  "4db70716a7e2492a": "Stegdetaljer",
@@ -29924,40 +29771,23 @@ index 1262cce2afc5dd088545fe064c0af8551f0a95c7..de7fd648c85733da5c7a0be1c6914ef6
 +  "323fc526e0ca471b": "Markera alla sidochattar som klara"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 0894dbe5e15b50aec2fbc84a1e985e140db219cd..8f869d3da711fd26d956caa5bb7668f36c45725b 100644
+index 49e2ffd2b..a19abc065 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -22128,5 +22128,43 @@
-   "db7510b9fd01d062": "覆盖",
-   "4b0d04596075e4c8": "所有仓库都使用默认账户。添加覆盖即可为某个所有者或仓库使用其他登录账户。",
-   "1c62629150f90c20": "此所有者的所有仓库",
--  "d474542c17ada902": "添加覆盖"
-+  "d474542c17ada902": "添加覆盖",
+@@ -12166,5 +12166,26 @@
+   "bb1270b2126e33f3": ["在 ", ["count"], " 个环境上"],
+   "7411bdeb7cecff5d": ["退出 ", ["environment"], " 上的其他所有客户端？"],
+   "a3ba97233cdeb61c": ["退出 ", ["count"], " 个环境上的其他所有客户端？"],
+-  "5effc6199cade99e": ["来自其他机器的关联将失效：", ["machines"], "。"]
++  "5effc6199cade99e": ["来自其他机器的关联将失效：", ["machines"], "。"],
 +  "62b21aa03339236f": "全部折叠",
 +  "b9f013faa0494d8b": "全部展开",
-+  "e4e1267f9fe51c83": [
-+    [
-+      "title"
-+    ],
-+    " 的侧聊和子智能体"
-+  ],
-+  "4af26deafc330aa9": [
-+    "已搞定 ",
-+    [
-+      "count"
-+    ],
-+    " 个"
-+  ],
++  "e4e1267f9fe51c83": [["title"], " 的侧聊和子智能体"],
++  "4af26deafc330aa9": ["已搞定 ", ["count"], " 个"],
 +  "eeb419d8239a42b2": "依赖",
 +  "4a9fcd4a456ad1d0": "工作流图",
 +  "08ccce1a7f46af19": "时间线",
-+  "c0632754a7f9a225": [
-+    "第 ",
-+    [
-+      "round"
-+    ],
-+    " 轮"
-+  ],
++  "c0632754a7f9a225": ["第 ", ["round"], " 轮"],
 +  "11a6fb43b76afea1": "并行",
 +  "cde0eb08a9da18cf": "按顺序",
 +  "4db70716a7e2492a": "步骤详情",
@@ -29973,10 +29803,10 @@ index 0894dbe5e15b50aec2fbc84a1e985e140db219cd..8f869d3da711fd26d956caa5bb7668f3
 +  "323fc526e0ca471b": "搞定所有侧聊"
  }
 diff --git a/apps/web/src/lib/copyThreadReference.ts b/apps/web/src/lib/copyThreadReference.ts
-index 069e8090a657f5594ed2e113eed9ccaecacce8b5..c57c64e92156ae5dbb51d35f04f711a50de5b8c8 100644
+index b3f6267a0..ba8ffc8d9 100644
 --- a/apps/web/src/lib/copyThreadReference.ts
 +++ b/apps/web/src/lib/copyThreadReference.ts
-@@ -316,6 +316,7 @@ export function resolveActiveReferenceCopyTarget(
+@@ -323,6 +323,7 @@ export function resolveActiveReferenceCopyTarget(
        }
        case "pull-requests":
        case "subagents":
@@ -29985,7 +29815,7 @@ index 069e8090a657f5594ed2e113eed9ccaecacce8b5..c57c64e92156ae5dbb51d35f04f711a5
        case "terminal":
        case "workflow-run":
 diff --git a/apps/web/src/lib/sidebarTree.browser.test.ts b/apps/web/src/lib/sidebarTree.browser.test.ts
-index 87eb4e902d31686bd5d4685132f552e5d23334d7..fd22310151031b6978eba17bf0c874d784941df4 100644
+index 87eb4e902..fd2231015 100644
 --- a/apps/web/src/lib/sidebarTree.browser.test.ts
 +++ b/apps/web/src/lib/sidebarTree.browser.test.ts
 @@ -79,6 +79,30 @@ describe("sidebar keyboard navigation", () => {
@@ -30020,7 +29850,7 @@ index 87eb4e902d31686bd5d4685132f552e5d23334d7..fd22310151031b6978eba17bf0c874d7
      using tree = setup();
      const first = tree.row("first");
 diff --git a/apps/web/src/lib/sidebarTree.ts b/apps/web/src/lib/sidebarTree.ts
-index 6440a8546155745ea8c6b595f2f40064bf4ebbf7..66c7ea97e15718164c7b2c390d23a9cdc37f76f7 100644
+index 6440a8546..66c7ea97e 100644
 --- a/apps/web/src/lib/sidebarTree.ts
 +++ b/apps/web/src/lib/sidebarTree.ts
 @@ -34,6 +34,12 @@ export function installSidebarTree(root: HTMLElement) {
@@ -30054,10 +29884,10 @@ index 6440a8546155745ea8c6b595f2f40064bf4ebbf7..66c7ea97e15718164c7b2c390d23a9cd
            target = rows.find(
              (candidate) => candidate.dataset.sidebarRow === row.dataset.sidebarParent,
 diff --git a/apps/web/src/rightPanelStore.ts b/apps/web/src/rightPanelStore.ts
-index a9885f8aeb24effed994d3690034611c51d92f7e..9d0e6b741053e4db305806a38d9b0b1b48e0cd57 100644
+index 81e5477c9..7b4d6503a 100644
 --- a/apps/web/src/rightPanelStore.ts
 +++ b/apps/web/src/rightPanelStore.ts
-@@ -29,6 +29,7 @@ const RIGHT_PANEL_KINDS = [
+@@ -30,6 +30,7 @@ const RIGHT_PANEL_KINDS = [
    "pull-request",
    "pull-requests",
    "subagents",
@@ -30065,7 +29895,7 @@ index a9885f8aeb24effed994d3690034611c51d92f7e..9d0e6b741053e4db305806a38d9b0b1b
    "issue",
    "thread",
    "linked-thread",
-@@ -93,6 +94,7 @@ export type RightPanelSurface =
+@@ -94,6 +95,7 @@ export type RightPanelSurface =
      }
    | { id: "pull-requests"; kind: "pull-requests" }
    | { id: "subagents"; kind: "subagents" }
@@ -30073,7 +29903,7 @@ index a9885f8aeb24effed994d3690034611c51d92f7e..9d0e6b741053e4db305806a38d9b0b1b
    /**
     * An issue opened in the issues list's shared panel, or beside a thread. Like `pull-request`,
     * the reference lives in the id so several issues can stay open as peer tabs.
-@@ -361,6 +363,8 @@ const singletonSurface = (
+@@ -362,6 +364,8 @@ const singletonSurface = (
        return { id: "pull-requests", kind };
      case "subagents":
        return { id: "subagents", kind };
@@ -30083,27 +29913,30 @@ index a9885f8aeb24effed994d3690034611c51d92f7e..9d0e6b741053e4db305806a38d9b0b1b
        return { id: "device", kind };
    }
 diff --git a/apps/web/src/routes/_chat.workflows.tsx b/apps/web/src/routes/_chat.workflows.tsx
-index a7b0d9e7a5d068ae31b3c6b2142c1d6a8052f94c..c6410a644bcd53c1a60778830c3c297c7e9b8fe7 100644
+index 003805b93..569fc9f41 100644
 --- a/apps/web/src/routes/_chat.workflows.tsx
 +++ b/apps/web/src/routes/_chat.workflows.tsx
-@@ -32,7 +32,7 @@ export const Route = createFileRoute("/_chat/workflows")({
+@@ -27,7 +27,7 @@ export const Route = createFileRoute("/_chat/workflows")({
      env: sliceParam(raw.env),
      run: sliceParam(raw.run),
      ...readWorkflowPane(raw.pane, raw.tab),
 -    ...(raw.view === "queue" ? { view: "queue" as const } : {}),
 +    ...(raw.view === "queue" || raw.view === "graphs" ? { view: raw.view } : {}),
      ...(raw.view === "queue" && raw.detail === "run" ? { detail: "run" as const } : {}),
-     ...(raw.definitions === true || raw.definitions === "true" ? { definitions: true } : {}),
-     // Kept whole: a cut name would open, and save over, a different file.
+     ...(raw.definitions === "all"
+       ? { definitions: "all" as const }
 diff --git a/apps/web/src/state/entities.subagentFamily.test.ts b/apps/web/src/state/entities.subagentFamily.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..5e01bc092cc36cf0ff550cc2ee34a7c8bebd46a5
+index 000000000..a8e44303a
 --- /dev/null
 +++ b/apps/web/src/state/entities.subagentFamily.test.ts
-@@ -0,0 +1,77 @@
+@@ -0,0 +1,80 @@
 +import { threadKey } from "@t3tools/client-runtime/state/entities";
-+import { ThreadId, type OrchestrationV2ThreadShell } from "@t3tools/contracts";
-+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
++import { ThreadId } from "@t3tools/contracts/baseSchemas";
++import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
++import * as AsyncResult from "effect/reactivity/AsyncResult";
++import * as Atom from "effect/reactivity/Atom";
++import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 +import { expect, it, vi } from "vite-plus/test";
 +
 +import { makeThreadFixture } from "../test-fixtures";
@@ -30179,19 +30012,19 @@ index 0000000000000000000000000000000000000000..5e01bc092cc36cf0ff550cc2ee34a7c8
 +  release();
 +});
 diff --git a/apps/web/src/state/entities.ts b/apps/web/src/state/entities.ts
-index e2589e23b1016388d9358c459ea60a5617df509f..fcd0489d09400b0b676847de0f191d0ed8a081c4 100644
+index 0aeb18da4..ed828c0ae 100644
 --- a/apps/web/src/state/entities.ts
 +++ b/apps/web/src/state/entities.ts
-@@ -1,7 +1,7 @@
- import type * as DateTime from "effect/DateTime";
+@@ -2,7 +2,7 @@ import type * as DateTime from "effect/DateTime";
  import * as Equal from "effect/Equal";
+ import * as Option from "effect/Option";
  import { msg } from "gt-react";
 -import { delegatedChildIsWorking } from "@t3tools/client-runtime/state/models";
 +import { delegatedChildIsWorking, presentThreadShell } from "@t3tools/client-runtime/state/models";
- import { useAtomValue } from "@effect/atom-react";
+ import { useAtomMount, useAtomValue } from "@effect/atom-react";
  import type {
    EnvironmentProject,
-@@ -15,6 +15,7 @@ import {
+@@ -17,6 +17,7 @@ import {
    EMPTY_THREAD_HISTORY_META,
    type EnvironmentThreadStatus,
    type ThreadHistoryMeta,
@@ -30199,24 +30032,23 @@ index e2589e23b1016388d9358c459ea60a5617df509f..fcd0489d09400b0b676847de0f191d0e
    type ThreadSyncError,
  } from "@t3tools/client-runtime/state/threads";
  import {
-@@ -22,6 +23,7 @@ import {
+@@ -24,6 +25,7 @@ import {
    parseThreadKey,
    threadKey,
  } from "@t3tools/client-runtime/state/entities";
 +import { selectEnvironmentQueryData } from "@t3tools/client-runtime/state/runtime";
- import type { ScopedProjectRef, ScopedThreadRef, ThreadIssueLink } from "@t3tools/contracts";
- import type {
-   EnvironmentId,
-@@ -33,7 +35,7 @@ import type {
-   TurnItemId,
- } from "@t3tools/contracts";
+ import type { EnvironmentId, NodeId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+ import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
+ import type { ThreadIssueLink } from "@t3tools/contracts/issue";
+@@ -34,6 +36,7 @@ import type {
+   OrchestrationV2ThreadShell,
+ } from "@t3tools/contracts/orchestrationV2";
  import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thread-checkpoints";
--import { Atom } from "effect/reactivity";
-+import { AsyncResult, Atom } from "effect/reactivity";
++import * as AsyncResult from "effect/reactivity/AsyncResult";
+ import * as Atom from "effect/reactivity/Atom";
  import { appAtomRegistry } from "../rpc/atomRegistry";
  import { environmentProjects } from "./projects";
- import { environmentPresentations } from "./presentation";
-@@ -41,6 +43,7 @@ import { environmentServerConfigsAtom, serverEnvironment } from "./server";
+@@ -43,6 +46,7 @@ import { environmentServerConfigsAtom, serverEnvironment } from "./server";
  import {
    allEnvironmentProjectSnapshotsReadyAtom,
    allEnvironmentShellsBootstrappedAtom,
@@ -30224,7 +30056,7 @@ index e2589e23b1016388d9358c459ea60a5617df509f..fcd0489d09400b0b676847de0f191d0e
  } from "./shell";
  import { environmentThreadDetails, environmentThreadShells, threadFamilies } from "./threads";
  import { waitForAtomValue } from "./waitForAtomValue";
-@@ -130,6 +133,11 @@ export function useHiddenThreadKeys(): ReadonlySet<string> {
+@@ -174,6 +178,11 @@ export function useHiddenThreadKeys(): ReadonlySet<string> {
    return useAtomValue(environmentThreadShells.hiddenThreadKeysAtom);
  }
  
@@ -30236,7 +30068,7 @@ index e2589e23b1016388d9358c459ea60a5617df509f..fcd0489d09400b0b676847de0f191d0e
  /** Thread shells minus those the tag filter hides, for lists that show threads to the user. */
  export function useVisibleThreadShells(enabled = true): ReadonlyArray<EnvironmentThreadShell> {
    return useAtomValue(
-@@ -612,6 +620,70 @@ export function useThreadHasSubagents(ref: ScopedThreadRef | null): boolean {
+@@ -788,6 +797,70 @@ export function useThreadHasSubagents(ref: ScopedThreadRef | null): boolean {
    );
  }
  
@@ -30308,10 +30140,10 @@ index e2589e23b1016388d9358c459ea60a5617df509f..fcd0489d09400b0b676847de0f191d0e
  const EMPTY_NODE_ID_SET_ATOM = Atom.make(EMPTY_NODE_ID_SET);
  
 diff --git a/apps/web/vite.config.ts b/apps/web/vite.config.ts
-index 04c47e1b224ac104785cacc1a9c048c213418b6f..68f8f85af9f450d1af73b846fad172d73c07d5da 100644
+index 94835a360..66706a616 100644
 --- a/apps/web/vite.config.ts
 +++ b/apps/web/vite.config.ts
-@@ -394,7 +394,7 @@ function bootstrapTitlePlugin(): Plugin {
+@@ -395,7 +395,7 @@ function bootstrapTitlePlugin(): Plugin {
          hostedAppChannel: configuredHostedAppChannel,
          development,
        });
@@ -30321,10 +30153,10 @@ index 04c47e1b224ac104785cacc1a9c048c213418b6f..68f8f85af9f450d1af73b846fad172d7
      },
    };
 diff --git a/packages/client-runtime/src/state/threadFamilies.ts b/packages/client-runtime/src/state/threadFamilies.ts
-index 32ad45356cdc7e4f9822860d9767b70dae52ddcf..50ad02c772edf8a701734e82d9ff7556e03a1b16 100644
+index 7f71b387a..9cf826365 100644
 --- a/packages/client-runtime/src/state/threadFamilies.ts
 +++ b/packages/client-runtime/src/state/threadFamilies.ts
-@@ -50,7 +50,7 @@ export function threadFamilyRead(
+@@ -52,7 +52,7 @@ export function threadFamilyRead(
   * shell deltas carry every change; a family copy read before the shell removed that thread is
   * stale.
   */
